@@ -22,6 +22,13 @@ export async function loadTrainingPerformanceSeed(exerciseIds: string[] = catalo
     const last = Object.fromEntries(Object.entries(recent).filter(([, sessions]) => sessions.length).map(([id, sessions]) => [id, sessions[0]]));
     return { ...performanceHistory, performanceHistory, lastSessionPerformance: last, recentSessionPerformance: recent };
   };
+  // N-0076 B4: every planning caller loads history here, so the user's equipment steps apply before any build.
+  try {
+    const { getUserSettings } = await import('../userSettings');
+    await getUserSettings();
+  } catch (error) {
+    if (__DEV__) logger.debug('[performance seed] equipment steps unavailable; defaults apply', error);
+  }
   if (!requestedExerciseIds.length) return finish('missing');
   try {
     const { getRecentExercisePerformances } = await import('../api');

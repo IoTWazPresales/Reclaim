@@ -31,6 +31,27 @@ export const UNLOGGED_RPE_RIR = { targetsMet: 2, targetMissed: 0 } as const;
 export const RPE_SCALE_MAX = 10;
 /** ROUTINE_AUDIT.md N-0074 (A4): added-bodyweight restart, reps below the range maximum. */
 export const ADDED_BW_RESTART_OFFSET = 2;
+
+// ============================================================================
+// PROGRESSION FROM LOGGED WORK (N-0076). Cited in docs/training/ROUTINE_AUDIT.md,
+// "Progression from logged work N-0076 (2026-12-03)". Engineering rules on the
+// same RIR-aware Epley relation as N-0074; no RCT claimed.
+// ============================================================================
+
+/**
+ * ROUTINE_AUDIT.md N-0076 (B1): repetitions in reserve assumed for a set logged
+ * above the prescribed load without an RPE. Treated as all-out, which gives the
+ * lowest (most conservative) capacity estimate for that set.
+ */
+export const ABOVE_PRESCRIPTION_UNLOGGED_RIR = 0;
+/**
+ * ROUTINE_AUDIT.md N-0076 (B1): a logged set whose RIR-aware e1RM exceeds the
+ * previous best (baseline, earlier qualified sessions, or the prescription's own
+ * RPE 8 estimate) by more than this ratio is treated as an entry error: ignored
+ * and flagged. Data-entry guard, not a physiological limit.
+ */
+export const CAPACITY_OUTLIER_RATIO = 1.5;
+
 /** Floating-point tolerance for flooring exact Epley-equivalent integers. Not a policy value. */
 const EPLEY_FLOOR_TOLERANCE = 1e-9;
 
@@ -59,6 +80,10 @@ export function followerLoadCopy(exercise: Pick<Exercise, 'name'>, benchmark: { 
 export function setRepsInReserve(set: PerformedSetLike, performance: Pick<ExercisePerformance, 'sets' | 'prescription'>): number {
   if (set.rpe != null && Number.isFinite(set.rpe)) return Math.max(0, RPE_SCALE_MAX - set.rpe);
   const planned = performance.prescription?.sets;
+  // N-0076 (B1): an unrated set above a known prescribed load says nothing about reserve; count it as all-out.
+  const index = performance.sets.indexOf(set as ExercisePerformance['sets'][number]);
+  const prescribed = index >= 0 ? planned?.[index]?.suggestedWeight : planned?.[0]?.suggestedWeight;
+  if (prescribed !== undefined && prescribed > 0 && set.weight > prescribed) return ABOVE_PRESCRIPTION_UNLOGGED_RIR;
   // Only a prescription recorded under the RPE 8 double-progression policy carries an RPE 8 target.
   const met = performance.prescription?.context?.policyVersion === DOUBLE_PROGRESSION_POLICY_VERSION &&
     !!planned?.length && planned.length === performance.sets.length &&
@@ -361,7 +386,8 @@ export function baselineGoverns(exercise: Exercise, userState: UserState): boole
   if (!(userState.estimated1RM?.[exercise.id]! > 0)) return false;
   const last = userState.lastSessionPerformance?.[exercise.id];
   if (!last) return true;
-  const qualified = (userState.recentSessionPerformance?.[exercise.id] ?? [last]).find(entry => isQualifiedPerformance(exercise, entry));
+  // N-0076 (B1): capacity evidence counts as qualified work here.
+  const qualified = (userState.recentSessionPerformance?.[exercise.id] ?? [last]).find(entry => countsAsLoadEvidence(exercise, entry));
   if (!qualified && !last.prescription) return true;
   const date = userState.baselineUpdatedAt?.[exercise.id];
   return !!date && (!Number.isFinite(Date.parse(date)) || Date.parse(date) >= Date.parse(qualified?.date ?? last.date));
@@ -419,13 +445,126 @@ function decideFromTimeline(exercise: Exercise, userState: UserState, repRange: 
     newer = Date.parse(entry.date);
     consecutive.push(entry);
   }
-  return decideDoubleProgression({ exercise, lastSets: last.sets, repRange, qualified, prescription: last.prescription,
+  // N-0076 (B1): a complete mixed-load session is capacity evidence (never a hold, deload or stagnation input).
+  const timelineEntries = recent ?? [last];
+  const capacity = !historicalReplay && isCapacityEvidence(exercise, last)
+    ? capacityFromPerformance(exercise, last, capacityReferenceE1RM(exercise, userState, last, timelineEntries.slice(timelineEntries.indexOf(last) + 1)))
+    : undefined;
+  const decision = decideDoubleProgression({ exercise, lastSets: last.sets, repRange, qualified, prescription: last.prescription,
     plannedSetCount: last.plannedSetCount, sessionComplete: last.sessionComplete, nextSetCount, historicalReplay,
-    holdStreak: countHoldStreak(consecutive, repRange, 8, historicalReplay) });
+    holdStreak: countHoldStreak(consecutive, repRange, 8, historicalReplay), ...(capacity ? { capacity } : {}) });
+  if (!decision || !capacity || decision.capacity || !capacity.ignoredSets.length) return decision;
+  return { ...decision, capacity, reason: `${decision.reason} ${ignoredSetsCopy(capacity)}` };
+}
+
+/** Decision-trace field for a prescription whose decision carries capacity evidence (B1). Absent otherwise. */
+export function capacityTraceField(decision: DoubleProgressionDecision | undefined): { capacityEvidence?: CapacityTrace } {
+  return decision?.capacity ? { capacityEvidence: decision.capacity } : {};
+}
+
+function ignoredSetsCopy(capacity: CapacityTrace): string {
+  const list = capacity.ignoredSets.map((set) => `${fmtKgShort(set.weight)}kg × ${set.reps}`).join(', ');
+  return `Ignored ${capacity.ignoredSets.length === 1 ? 'a logged set' : 'logged sets'} of ${list}: far above your previous best, so please check ${capacity.ignoredSets.length === 1 ? 'that entry' : 'those entries'}.`;
 }
 
 /** External-load units in which a kilogram e1RM transfers between exposures of the same lift. */
 const FOLLOWER_LOAD_MODES = ['total_bar', 'per_dumbbell', 'cable_stack', 'machine_total', 'per_leg', 'per_hand'];
+
+/** One logged set as recorded in a capacity trace. */
+export type CapacitySet = { setIndex: number; weight: number; reps: number; rpe?: number; e1RM: number };
+
+/**
+ * N-0076 (B1) capacity evidence from a complete session logged at mixed loads.
+ * Recorded on the decision and in the prescription's decision trace.
+ */
+export type CapacityTrace = {
+  /** Hardest set at the heaviest load that met its target reps (highest RPE, else the last such set). */
+  governingSet?: CapacitySet & { rir: number };
+  /** Heaviest load lifted for at least the target reps; the next load never exceeds it. */
+  heaviestTargetLoad?: number;
+  prescribedWeight: number;
+  targetReps: number;
+  /** RPE 8 load at the target reps from the governing set, floored to the step and capped. */
+  nextWeight?: number;
+  /** True when capacity raised the load; otherwise the existing rules decided. */
+  applied: boolean;
+  /** Reference the outlier ratio is applied to. */
+  previousBestE1RM: number;
+  /** Sets above CAPACITY_OUTLIER_RATIO x previousBestE1RM: ignored, flagged for the user to check. */
+  ignoredSets: CapacitySet[];
+};
+
+const logSetE1RM = (weight: number, reps: number, rir: number) => weight * (1 + (reps + rir) / 30);
+
+/**
+ * B1: a complete session whose only barrier is mixed loads. Its sets are the
+ * user's real capacity; it never counts toward hold streaks, deload or stagnation.
+ */
+export function isCapacityEvidence(exercise: Exercise, entry: ExercisePerformance | undefined): entry is EvidencedPerformance {
+  const profile = getExerciseLoadingProfile(exercise);
+  const evidence = entry?.evidence;
+  const planned = entry?.prescription?.sets;
+  return !!entry && !!evidence && evidence.source === PERFORMANCE_HISTORY_SOURCE && evidence.status === 'unsupported' &&
+    Array.isArray(evidence.reasons) && evidence.reasons.length === 1 && evidence.reasons[0] === 'mixed_loads' &&
+    entry.exerciseId === exercise.id && entry.sessionComplete === true && Number.isFinite(Date.parse(entry.date)) &&
+    !!evidence.sessionId && !!evidence.itemId && evidence.loadUnit === 'kg' &&
+    evidence.loadDisplayMode === profile.loadDisplayMode && evidence.prescriptionType === 'reps' && profile.prescriptionType === 'reps' &&
+    FOLLOWER_LOAD_MODES.includes(profile.loadDisplayMode) &&
+    Array.isArray(entry.sets) && entry.sets.length > 0 && entry.plannedSetCount === entry.sets.length &&
+    !!planned && planned.length === entry.sets.length &&
+    planned.every((set) => !!set && Number.isInteger(set.targetReps) && set.targetReps > 0 && set.targetReps === planned[0].targetReps &&
+      Number.isFinite(set.suggestedWeight) && set.suggestedWeight > 0 && set.suggestedWeight === planned[0].suggestedWeight) &&
+    entry.sets.every((set) => !!set && Number.isFinite(set.weight) && set.weight >= 0 && Number.isInteger(set.reps) && set.reps > 0 &&
+      (set.rpe == null || Number.isFinite(set.rpe) && set.rpe >= 1 && set.rpe <= RPE_SCALE_MAX));
+}
+
+/**
+ * Reference for the outlier ratio: the best of the saved baseline, earlier
+ * qualified sessions (RIR-aware), and the prescription's own RPE 8 estimate.
+ */
+export function capacityReferenceE1RM(exercise: Exercise, userState: UserState, entry: ExercisePerformance, older: ExercisePerformance[]): number {
+  const planned = entry.prescription?.sets?.[0];
+  const prescribed = planned ? logSetE1RM(planned.suggestedWeight, planned.targetReps, UNLOGGED_RPE_RIR.targetsMet) : 0;
+  const baseline = userState.estimated1RM?.[exercise.id] ?? 0;
+  const history = older.filter((other) => isQualifiedPerformance(exercise, other)).map(rirAwareE1RM);
+  return Math.max(0, prescribed, Number.isFinite(baseline) ? baseline : 0, ...history);
+}
+
+/** B1: the capacity a mixed-load session demonstrates, and the upward load it supports. */
+export function capacityFromPerformance(exercise: Exercise, entry: EvidencedPerformance, previousBestE1RM: number): CapacityTrace {
+  const planned = entry.prescription!.sets;
+  const targetReps = planned[0].targetReps;
+  const prescribedWeight = planned[0].suggestedWeight;
+  const sets: CapacitySet[] = entry.sets.map((set) => ({ setIndex: set.setIndex, weight: set.weight, reps: set.reps,
+    ...(set.rpe != null ? { rpe: set.rpe } : {}), e1RM: logSetE1RM(set.weight, set.reps, setRepsInReserve(set, entry)) }));
+  const limit = previousBestE1RM * CAPACITY_OUTLIER_RATIO;
+  const ignoredSets = previousBestE1RM > 0 ? sets.filter((set) => set.e1RM > limit) : [];
+  const candidates = sets.filter((set, index) => !ignoredSets.includes(set) && set.weight > 0 && set.reps >= planned[index].targetReps);
+  const trace: CapacityTrace = { prescribedWeight, targetReps, applied: false, previousBestE1RM, ignoredSets };
+  if (!candidates.length) return trace;
+  const heaviest = Math.max(...candidates.map((set) => set.weight));
+  const atHeaviest = candidates.filter((set) => set.weight === heaviest);
+  const rated = atHeaviest.filter((set) => set.rpe != null);
+  const governing = rated.length
+    ? rated.reduce((hardest, set) => (set.rpe! >= hardest.rpe! ? set : hardest))
+    : atHeaviest[atHeaviest.length - 1];
+  const source = entry.sets.find((set) => set.setIndex === governing.setIndex)!;
+  const rir = setRepsInReserve(source, entry);
+  const step = getWeightStep(exercise);
+  const nextWeight = Math.min(epleyRpe8WorkingWeight(governing.e1RM, targetReps, step), Math.floor(heaviest / step + EPLEY_FLOOR_TOLERANCE) * step);
+  return { ...trace, governingSet: { ...governing, rir }, heaviestTargetLoad: heaviest, nextWeight,
+    applied: heaviest > prescribedWeight && nextWeight > prescribedWeight };
+}
+
+/** Load evidence of one history entry: qualified work (RIR-aware) or B1 capacity evidence. */
+function entryLoadE1RM(exercise: Exercise, userState: UserState, entry: ExercisePerformance, older: ExercisePerformance[]): number {
+  if (isQualifiedPerformance(exercise, entry)) return rirAwareE1RM(entry);
+  if (!isCapacityEvidence(exercise, entry)) return 0;
+  return capacityFromPerformance(exercise, entry, capacityReferenceE1RM(exercise, userState, entry, older)).governingSet?.e1RM ?? 0;
+}
+
+const countsAsLoadEvidence = (exercise: Exercise, entry: ExercisePerformance | undefined): entry is ExercisePerformance =>
+  isQualifiedPerformance(exercise, entry) || isCapacityEvidence(exercise, entry);
 
 /**
  * A1 follower: load from the best RIR-aware e1RM of the last
@@ -447,8 +586,9 @@ function deriveFollowerDecision(exercise: Exercise, userState: UserState, repRan
     if (historyExposure(entry, exposure, repRange) !== 'strength' || !afterBaseline(entry) || !entry.evidence?.sessionId || sessions.has(entry.evidence.sessionId)) return false;
     sessions.add(entry.evidence.sessionId);
     return true;
-  }).slice(0, BENCHMARK_WINDOW_SESSIONS).filter((entry) => isQualifiedPerformance(exercise, entry));
-  const best = Math.max(0, ...window.map(rirAwareE1RM));
+  }).slice(0, BENCHMARK_WINDOW_SESSIONS).filter((entry) => countsAsLoadEvidence(exercise, entry));
+  // N-0076 (B1): a mixed-load benchmark session contributes its capacity estimate.
+  const best = Math.max(0, ...window.map((entry) => entryLoadE1RM(exercise, userState, entry, timeline.slice(timeline.indexOf(entry) + 1))));
   const step = getWeightStep(exercise);
   const derived = epleyRpe8WorkingWeight(best, targetReps, step);
   if (!(derived > 0)) return null;
@@ -481,7 +621,7 @@ export function governingLoadEvidence(exercise: Exercise, userState: UserState, 
   const baseline = userState.estimated1RM?.[exercise.id];
   const fallback = { oneRM: baseline, source: baseline ? 'baseline' as const : 'default' as const };
   const last = userState.lastSessionPerformance?.[exercise.id];
-  if (userState.prescriptionPolicy === 'v1' || baselineGoverns(exercise, userState) || !isQualifiedPerformance(exercise, last) ||
+  if (userState.prescriptionPolicy === 'v1' || baselineGoverns(exercise, userState) || !countsAsLoadEvidence(exercise, last) ||
       getExerciseLoadingProfile(exercise).loadDisplayMode === 'added_bodyweight' ||
       userState.performanceHistory && (userState.performanceHistory.status !== 'available' || !userState.performanceHistory.requestedExerciseIds.includes(exercise.id))) return fallback;
   const recent = userState.recentSessionPerformance?.[exercise.id];
@@ -490,12 +630,12 @@ export function governingLoadEvidence(exercise: Exercise, userState: UserState, 
   const baselineAt = baseline && baseline > 0 ? userState.baselineUpdatedAt?.[exercise.id] : undefined;
   let oneRM = 0, newer = Infinity;
   const seen = new Set<string>();
-  for (const entry of timeline) {
-    if (!isQualifiedPerformance(exercise, entry) || Date.parse(entry.date) >= newer || seen.has(entry.evidence!.sessionId)) break;
+  for (const [index, entry] of timeline.entries()) {
+    if (!countsAsLoadEvidence(exercise, entry) || Date.parse(entry.date) >= newer || seen.has(entry.evidence!.sessionId)) break;
     newer = Date.parse(entry.date);
     seen.add(entry.evidence!.sessionId);
     if (baselineAt && newer <= Date.parse(baselineAt)) break;
-    oneRM = Math.max(oneRM, rirAwareE1RM(entry));
+    oneRM = Math.max(oneRM, entryLoadE1RM(exercise, userState, entry, timeline.slice(index + 1)));
   }
   return oneRM > 0 ? { oneRM, source: 'history' } : fallback;
 }
@@ -513,6 +653,8 @@ export type DoubleProgressionDecision = {
   incrementKg: number;
   /** User-facing reason, e.g. "+2.5kg — you hit 3×7 @ RPE 7 last time." */
   reason: string;
+  /** N-0076 (B1): capacity evidence that set the load, or flagged outlier sets. */
+  capacity?: CapacityTrace;
 };
 
 function fmtKgShort(n: number): string {
@@ -528,6 +670,15 @@ export function summarizeSetsForHumans(sets: PerformedSetLike[]): string {
   const rpes = sets.map((s) => s.rpe).filter((r): r is number => r != null);
   const rpePart = rpes.length > 0 ? ` @ RPE ${Math.max(...rpes)}` : '';
   return `${repsPart}${rpePart}`;
+}
+
+/** N-0076 (B3): the most common positive logged load; a tie resolves to the lower load. */
+export function mostCommonLoggedLoad(sets: PerformedSetLike[]): number {
+  const counts = new Map<number, number>();
+  for (const set of sets) if (Number.isFinite(set.weight) && set.weight > 0) counts.set(set.weight, (counts.get(set.weight) ?? 0) + 1);
+  let best = 0, bestCount = 0;
+  for (const [weight, count] of counts) if (count > bestCount || count === bestCount && weight < best) { best = weight; bestCount = count; }
+  return best;
 }
 
 function workingWeight(sets: PerformedSetLike[]): number {
@@ -618,6 +769,8 @@ export function decideDoubleProgression(args: {
   nextSetCount?: number;
   /** Frozen replay only; all new builders use the prescription-aware policy. */
   historicalReplay?: boolean;
+  /** N-0076 (B1): capacity evidence of the last (mixed-load) session. */
+  capacity?: CapacityTrace;
 }): DoubleProgressionDecision | null {
   const { exercise, lastSets, repRange } = args;
   const rpeCap = args.rpeCap ?? 8;
@@ -634,19 +787,42 @@ export function decideDoubleProgression(args: {
     const step = getWeightStep(exercise);
     const repeat = (reason: string, weight = suggestedWeight): DoubleProgressionDecision => ({ action: 'hold', nextWeight: weight, nextReps: targetReps, incrementKg: 0, reason });
     if (suggestedWeight === 0 && !bodyweight) {
-      if (args.qualified && !args.prescription?.adjusted && planned.every(set => set.loadRequiresConfirmation) &&
-          lastSets.length === planned.length && lastSets.every(set => set.weight > 0 && set.weight === lastSets[0].weight)) {
-        return repeat('Your first confirmed load establishes a repeat prescription; no increase has been earned yet.', lastSets[0].weight);
-      }
-      return null;
+      // N-0076 (B3): a logged load confirms the exercise, even from an incomplete or mixed session; never ask twice.
+      const confirmed = planned.every(set => set.loadRequiresConfirmation) ? mostCommonLoggedLoad(lastSets) : 0;
+      if (!(confirmed > 0)) return null;
+      const uniformComplete = args.qualified && lastSets.length === planned.length && lastSets.every(set => set.weight === confirmed);
+      return repeat(uniformComplete
+        ? 'Your first confirmed load establishes a repeat prescription; no increase has been earned yet.'
+        : `Your most common logged load, ${fmtKgShort(confirmed)}kg, confirms this exercise; repeat it before any increase.`, confirmed);
     }
     if (targetReps < repRange[0] || targetReps > repRange[1]) return null;
+    // N-0076 (B1): heavier mixed-load work raises the load (upward only; otherwise the rules below decide).
+    const capacity = args.capacity;
+    if (capacity?.applied && capacity.governingSet && capacity.nextWeight !== undefined && capacity.heaviestTargetLoad !== undefined) {
+      const { governingSet } = capacity;
+      const effort = governingSet.rpe != null ? `RPE ${governingSet.rpe}` : 'no RPE logged, counted as all-out';
+      return { action: 'increase', nextWeight: capacity.nextWeight, nextReps: targetReps,
+        incrementKg: Number((capacity.nextWeight - suggestedWeight).toFixed(6)), capacity,
+        reason: `${fmtKgShort(capacity.nextWeight)}kg for ${targetReps} reps — you lifted ${fmtKgShort(governingSet.weight)}kg × ${governingSet.reps} (${effort}). ` +
+          `Load is set at RPE 8 from that set and never above the ${fmtKgShort(capacity.heaviestTargetLoad)}kg you lifted for ${targetReps}.` +
+          (capacity.ignoredSets.length ? ` ${ignoredSetsCopy(capacity)}` : '') };
+    }
     // Never silently round a held load down, or turn an off-step observation into an increase.
     if (!bodyweight && Math.abs(suggestedWeight / step - Math.round(suggestedWeight / step)) > 1e-6) return repeat('Repeat the recorded prescription; confirm an equipment-compatible load before automatic progression.');
-    // A3: a logged added load that differs from the prescription is the evidence for the next one.
-    if (profile.loadDisplayMode === 'added_bodyweight' && args.qualified && lastSets.length === planned.length &&
+    // A3, extended to the external-load modes by N-0076 (B2): every planned set at one logged load that differs from
+    // the prescription makes that load the basis. For external loads, heavier with every target met (RPE within the
+    // cap) is success at that load; added bodyweight keeps the approved N-0074 A3 repeat.
+    if (args.qualified && lastSets.length === planned.length &&
         lastSets.every(set => set.weight === lastSets[0].weight) && lastSets[0].weight !== suggestedWeight) {
-      return repeat(`Repeat ${planned.length}×${targetReps} at your logged added load; it differs from the prescription, so no progression is earned yet.`, lastSets[0].weight);
+      const logged = lastSets[0].weight;
+      if (logged > suggestedWeight && profile.loadDisplayMode !== 'added_bodyweight') {
+        const rebased = { ...args.prescription!, sets: planned.map(set => ({ ...set, suggestedWeight: logged })) };
+        if (assessPrescription({ ...performance, prescription: rebased }, repRange, rpeCap).success) {
+          const atLogged = decideDoubleProgression({ ...args, prescription: rebased, capacity: undefined });
+          if (atLogged) return { ...atLogged, reason: `You lifted ${fmtKgShort(logged)}kg on every set (prescribed ${fmtKgShort(suggestedWeight)}kg) and met every target, so progression continues from ${fmtKgShort(logged)}kg. ${atLogged.reason}` };
+        }
+      }
+      return repeat(`Repeat ${planned.length}×${targetReps} at your logged ${profile.loadDisplayMode === 'added_bodyweight' ? 'added ' : ''}load; it differs from the prescription, so no progression is earned yet.`, logged);
     }
     if (!args.qualified || !assessment.comparable || args.nextSetCount !== undefined && args.nextSetCount !== planned.length) {
       return repeat('Repeat the frozen targets. Incomplete, adjusted, changed or incomparable work earns neither progression nor a stagnation penalty.');

@@ -31,6 +31,7 @@ import {
 import { logger } from '@/lib/logger';
 import { buildFourWeekPlan, generateProgramDays } from '@/lib/training/programPlanner';
 import { programmeWeekProposal } from '@/lib/training/programmeWeekProposal';
+import { getUserSettings } from '@/lib/userSettings';
 import { assertStartableProgramme } from '@/lib/training/buildProgramDaySession';
 import type { ExperienceLevel, TrainingGoal } from '@/lib/training/types';
 import { resolveExperienceLevel } from '@/lib/training/experienceLevel';
@@ -349,6 +350,8 @@ export default function TrainingSetupScreen({ onComplete }: TrainingSetupScreenP
         throw new Error('Save already in progress');
       }
       saveInFlightRef.current = true;
+      // N-0076 B4: the user's equipment steps govern the loads this build rounds to.
+      await getUserSettings();
 
       const { profile: decisionProfile, profileWrite, programSnapshot, selectedWeekdaysJs } = prepareTrainingSetup(draft);
       const timeWindow: any = {};

@@ -8,7 +8,7 @@ import { annotateLoadConfirmation } from './loadConfirmation';
  */
 import exercisesData from './catalog/exercises.v1.json';
 import rulesData from './rules/rules.v1.json';
-import { getWeightStep } from './progression';
+import { capacityTraceField, getWeightStep } from './progression';
 import { warmupSetsForWorkingWeight } from './warmupSets';
 import { evaluateExerciseEligibility } from './exerciseEligibility';
 import type {
@@ -337,6 +337,7 @@ export function buildBalancedProgramSession(input: {
         rankedAlternativeIds: item.slot.candidates.filter((id) => id !== item.exercise.id && (() => { const alternative = catalog(id); return alternative && evaluateExerciseEligibility(alternative, input.profile, { allowEnteredRackException: true, selectionIntent: item.slot.intent }).eligible; })()),
         progressionReason: loading.reason,
         ...(loading.prescriptionContext ? { prescriptionContext: loading.prescriptionContext } : {}),
+        ...capacityTraceField(loading.progression),
         confidence: 0.8,
         selectionPhase: 'required',
       },

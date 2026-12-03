@@ -13,6 +13,7 @@ import {
   prescriptionContext,
   getRepRange,
   followerLoadCopy,
+  capacityTraceField,
   type ExposureContext,
 } from '../progression';
 import { isQualifiedPerformance } from '../performanceHistory';
@@ -1318,6 +1319,7 @@ export function buildSession(input: BuildSessionInput): SessionPlan {
       whyNotTopAlt,
       selectionPhase: 'required',
       ...(primarySlotGateNote ? { primarySlotGateNote } : {}),
+      ...capacityTraceField(prescription.progression),
     };
 
     exercises.push({
@@ -1493,6 +1495,7 @@ export function buildSession(input: BuildSessionInput): SessionPlan {
       confidence: 0.7,
       whyNotTopAlt,
       selectionPhase: 'optional',
+      ...capacityTraceField(prescription.progression),
     };
 
     exercises.push({
@@ -1597,6 +1600,7 @@ export function buildSession(input: BuildSessionInput): SessionPlan {
           rankedAlternatives: [],
           confidence: 0.7,
           selectionPhase: 'optional',
+          ...capacityTraceField(prescription.progression),
         },
       });
       selectedExerciseIds.push(selected.id);

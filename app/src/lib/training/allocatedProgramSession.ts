@@ -3,7 +3,7 @@ import { annotateLoadConfirmation } from './loadConfirmation';
 import catalogData from './catalog/exercises.v1.json';
 import { SESSION_MINUTE_CAP, SESSION_SET_CAP } from './balancedHypertrophy';
 import { evaluateExerciseEligibility } from './exerciseEligibility';
-import { getWeightStep } from './progression';
+import { capacityTraceField, getWeightStep } from './progression';
 import { warmupSetsForWorkingWeight } from './warmupSets';
 import type { AllocatedProgrammeDay, ProgrammeIssue } from './weeklyProgrammeTypes';
 import { supportsWeeklyPolicy, usesCappedWeeklyPolicy, usesV5WeeklyPolicy } from './weeklyProgrammeTypes';
@@ -72,6 +72,7 @@ export function buildAllocatedProgramSession(input: {
         progressionReason: loading.reason, confidence: 0.8, selectionPhase: 'required',
         ...(loading.prescriptionContext ? { prescriptionContext: loading.prescriptionContext } : {}),
         ...(loading.loadFollows ? { loadFollows: loading.loadFollows } : {}),
+        ...capacityTraceField(loading.progression),
       },
     });
   }

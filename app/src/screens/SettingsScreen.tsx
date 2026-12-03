@@ -28,6 +28,12 @@ import * as RNPaper from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { ReclaimButton, SectionHeader } from '@/components/ui';
+import {
+  DEFAULT_DUMBBELL_INCREMENT_KG,
+  DEFAULT_PLATE_STEP_KG,
+  DUMBBELL_INCREMENT_OPTIONS_KG,
+  PLATE_STEP_OPTIONS_KG,
+} from '@/lib/training/exerciseLoadingProfile';
 import { useAppTheme } from '@/theme';
 import { RECLAIM_SCREEN_SECTION_GAP, reclaimSectionCardShell } from '@/theme/reclaimVisualLanguage';
 import { reclaimSectionSpacing } from '@/theme/reclaimScreenLayout';
@@ -1223,6 +1229,44 @@ export default function SettingsScreen() {
                   style={{ marginRight: 0 }}
                 >
                   {sec === 0 ? 'None' : `${sec}s`}
+                </Chip>
+              ))}
+            </View>
+          </Row>
+
+          <Row>
+            <Text variant="bodyMedium" style={{ marginBottom: 8 }}>Dumbbell step</Text>
+            <Text variant="bodySmall" style={{ opacity: 0.7, marginBottom: 8 }}>
+              The smallest jump between the dumbbells you use. New prescriptions round to it; started sessions keep their loads.
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {DUMBBELL_INCREMENT_OPTIONS_KG.map((kg) => (
+                <Chip
+                  key={`db-${kg}`}
+                  selected={(userSettingsQ.data?.dumbbellIncrementKg ?? DEFAULT_DUMBBELL_INCREMENT_KG) === kg}
+                  onPress={() => updateSettingsMut.mutate({ dumbbellIncrementKg: kg })}
+                  accessibilityLabel={`Dumbbell step ${kg} kilograms`}
+                >
+                  {`${kg} kg`}
+                </Chip>
+              ))}
+            </View>
+          </Row>
+
+          <Row>
+            <Text variant="bodyMedium" style={{ marginBottom: 8 }}>Smallest barbell jump</Text>
+            <Text variant="bodySmall" style={{ opacity: 0.7, marginBottom: 8 }}>
+              Total added when you put your smallest pair of plates on the bar. Lower-body lifts move two jumps at a time. New prescriptions only.
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {PLATE_STEP_OPTIONS_KG.map((kg) => (
+                <Chip
+                  key={`plate-${kg}`}
+                  selected={(userSettingsQ.data?.plateStepKg ?? DEFAULT_PLATE_STEP_KG) === kg}
+                  onPress={() => updateSettingsMut.mutate({ plateStepKg: kg })}
+                  accessibilityLabel={`Smallest barbell jump ${kg} kilograms`}
+                >
+                  {`${kg} kg`}
                 </Chip>
               ))}
             </View>

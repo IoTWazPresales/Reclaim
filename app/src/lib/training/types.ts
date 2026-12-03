@@ -195,6 +195,8 @@ export interface DecisionTrace {
   prescriptionContext?: PrescriptionContext;
   /** N-0074 follower exposure: "Weight follows your <day> <exercise> sets." */
   loadFollows?: string;
+  /** N-0076 (B1): capacity evidence that set the load, or logged sets ignored as entry errors. */
+  capacityEvidence?: import('./progression').CapacityTrace;
   whyNotTopAlt?: string; // One line: why the best alternative wasn't chosen
   /** Whether this exercise came from a required or optional program slot */
   selectionPhase?: SelectionPhase;

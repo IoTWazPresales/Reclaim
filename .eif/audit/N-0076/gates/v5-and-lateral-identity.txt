@@ -1,0 +1,29 @@
+N-0076 B5 / v5 byte-identity probe: same probe tests run at d9a7d22 (detached worktree, Package A) and on the Package B working tree.
+== B
+V5SHA
+2 policy=weekly-20261105-v5 plan=6589a3e30be66f3d weeks=d1f15313be656428
+3 policy=weekly-20261105-v5 plan=16c38ffd48f71991 weeks=f9d55e8e515126f7
+4 policy=weekly-20261105-v5 plan=d45ba832edc17504 weeks=0a027feccdacc477
+5 policy=weekly-20261105-v5 plan=dddde183f3a379de weeks=ed9947a56debbfaf
+2ul policy=weekly-20261105-v5 plan=a98b1801cc824ce0 weeks=94de856f00c3df06
+--
+LATERAL range 9,16 → 9@10 → 10@10 → 11@10 → 12@10 → 13@10 → 14@10 → 15@10 → 16@10 → 11@11 → 12@11 → 13@11 → 14@11
+
+ ✓ src/lib/training/__tests__/zzLateral.local.test.ts (1 test) 13ms
+
+ Test Files  2 passed (2)
+      Tests  2 passed (2)
+== A
+V5SHA
+2 policy=weekly-20261105-v5 plan=6589a3e30be66f3d weeks=d1f15313be656428
+3 policy=weekly-20261105-v5 plan=16c38ffd48f71991 weeks=f9d55e8e515126f7
+4 policy=weekly-20261105-v5 plan=d45ba832edc17504 weeks=0a027feccdacc477
+5 policy=weekly-20261105-v5 plan=dddde183f3a379de weeks=ed9947a56debbfaf
+2ul policy=weekly-20261105-v5 plan=a98b1801cc824ce0 weeks=94de856f00c3df06
+--
+LATERAL range 9,16 → 9@10 → 10@10 → 11@10 → 12@10 → 13@10 → 14@10 → 15@10 → 16@10 → 11@11 → 12@11 → 13@11 → 14@11
+
+ ✓ src/lib/training/__tests__/zzLateral.local.test.ts (1 test) 10ms
+
+ Test Files  2 passed (2)
+      Tests  2 passed (2)

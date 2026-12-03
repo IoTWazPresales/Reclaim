@@ -332,6 +332,54 @@ export const FALLBACK_WEIGHT_INCREMENT_KG = 2.5;
 /**
  * Rounding step for logged/planned weight edits (kg).
  */
+// ============================================================================
+// EQUIPMENT STEP POLICY (N-0076 B4). Per-user equipment, not science: the
+// defaults are the increments this engine has always used, so an untouched
+// setting changes no prescription. Option lists are the commercial dumbbell
+// and fractional/standard plate increments the Training settings offer.
+// ============================================================================
+
+/** Default dumbbell step (kg): the engine's existing 1 kg dumbbell increment. */
+export const DEFAULT_DUMBBELL_INCREMENT_KG = 1;
+/** Default smallest barbell jump (kg, both sides together): the existing 2.5 kg upper-body barbell step. */
+export const DEFAULT_PLATE_STEP_KG = 2.5;
+/** Lower-body barbell lifts move this many smallest jumps per step (existing 5 kg = 2 x 2.5 kg). */
+export const LOWER_BODY_PLATE_STEPS = 2;
+/** Existing cable / machine / bodyweight-added / non-dumbbell carry step (kg); not user-configurable. */
+export const FIXED_STACK_INCREMENT_KG = 2.5;
+/** Dumbbell steps offered in Training settings (kg): fixed-pair and plate-loaded dumbbell sets. */
+export const DUMBBELL_INCREMENT_OPTIONS_KG = [0.5, 1, 2, 2.5] as const;
+/** Smallest barbell jumps offered in Training settings (kg, both sides): 2x0.25, 2x0.5, 2x0.625, 2x1.25, 2x2.5 plates. */
+export const PLATE_STEP_OPTIONS_KG = [0.5, 1, 1.25, 2.5, 5] as const;
+
+export type EquipmentSteps = { dumbbellIncrementKg: number; plateStepKg: number };
+
+const DEFAULT_EQUIPMENT_STEPS: EquipmentSteps = {
+  dumbbellIncrementKg: DEFAULT_DUMBBELL_INCREMENT_KG,
+  plateStepKg: DEFAULT_PLATE_STEP_KG,
+};
+
+let equipmentSteps: EquipmentSteps = { ...DEFAULT_EQUIPMENT_STEPS };
+
+const validStep = (value: unknown, options: readonly number[]): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && options.includes(value);
+
+/**
+ * Apply the user's saved equipment steps (userSettings). Unknown or missing
+ * values fall back to the defaults, so a corrupt setting never changes loads.
+ */
+export function configureEquipmentSteps(next: Partial<EquipmentSteps> | null | undefined): EquipmentSteps {
+  equipmentSteps = {
+    dumbbellIncrementKg: validStep(next?.dumbbellIncrementKg, DUMBBELL_INCREMENT_OPTIONS_KG) ? next!.dumbbellIncrementKg! : DEFAULT_DUMBBELL_INCREMENT_KG,
+    plateStepKg: validStep(next?.plateStepKg, PLATE_STEP_OPTIONS_KG) ? next!.plateStepKg! : DEFAULT_PLATE_STEP_KG,
+  };
+  return { ...equipmentSteps };
+}
+
+export function getEquipmentSteps(): EquipmentSteps {
+  return { ...equipmentSteps };
+}
+
 export function getExerciseIncrementKg(exercise: Exercise): number {
   const profile = getExerciseLoadingProfile(exercise);
   if (profile.fixedIncrementKg !== undefined) {
@@ -339,21 +387,19 @@ export function getExerciseIncrementKg(exercise: Exercise): number {
   }
   const lowerBodyIntents: MovementIntent[] = ['knee_dominant', 'hip_hinge'];
   const isLower = exercise.intents.some((i) => lowerBodyIntents.includes(i));
+  const { dumbbellIncrementKg, plateStepKg } = equipmentSteps;
   if (profile.prescriptionType === 'carry_distance' || profile.loadDisplayMode === 'per_hand') {
-    return isDumbbellLike(exercise) ? 1 : 2.5;
+    return isDumbbellLike(exercise) ? dumbbellIncrementKg : FIXED_STACK_INCREMENT_KG;
   }
   if (profile.loadDisplayMode === 'bodyweight' || profile.loadDisplayMode === 'assisted_bodyweight') {
-    return 2.5;
+    return FIXED_STACK_INCREMENT_KG;
   }
   if (isDumbbellLike(exercise)) {
-    return 1;
+    return dumbbellIncrementKg;
   }
   if (isCableOrMachine(exercise)) {
-    return 2.5;
+    return FIXED_STACK_INCREMENT_KG;
   }
-  if (isBarbellLike(exercise)) {
-    // Double progression: +2.5kg upper body / +5kg lower body per successful session.
-    return isLower ? 5 : 2.5;
-  }
-  return isLower ? 5 : 2.5;
+  // Barbell and other plate-loaded work: the smallest jump upper body, LOWER_BODY_PLATE_STEPS jumps lower body.
+  return isLower ? plateStepKg * LOWER_BODY_PLATE_STEPS : plateStepKg;
 }
