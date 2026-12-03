@@ -13,6 +13,14 @@ import { getPrimaryIntentLabels } from '@/utils/trainingIntentLabels';
 import { formatEstimatedDuration } from './uiFormat';
 import ExerciseDetailsModal from './ExerciseDetailsModal';
 import { PreviewProgrammeReview, previewExerciseIssues, type PreviewDiagnosticLocation } from './SessionPreviewProgrammeReview';
+import {
+  GUIDED_PREFLIGHT_FIX_LABELS,
+  GUIDED_PREFLIGHT_LABELS,
+  hasBlockingCheck,
+  type GuidedPreflightCheck,
+  type GuidedPreflightFix,
+  type GuidedPreflightResult,
+} from '@/lib/training/guidedPreflightModel';
 
 interface SessionPreviewModalProps {
   visible: boolean;
@@ -24,6 +32,84 @@ interface SessionPreviewModalProps {
   /** e.g. "Chest 12 · Shoulders 10 · Arms 8" */
   weeklySetsLine?: string | null;
   diagnosticLocation?: PreviewDiagnosticLocation;
+  /** N-0075 A3: Start is disabled from the first tap until the start settles. */
+  startDisabled?: boolean;
+  /** N-0075 A4: guided preflight checklist (null when Normal is selected or not yet run). */
+  guidedPreflight?: GuidedPreflightResult | null;
+  preflightRunning?: boolean;
+  onPreflightFix?: (fix: GuidedPreflightFix) => void;
+  onSnoozeExactAlarm?: () => void;
+  /** Explicit fallback when guided has a block. Never chosen automatically. */
+  onStartInNormal?: () => void;
+}
+
+const PREFLIGHT_STATUS_ICON: Record<GuidedPreflightCheck['status'], string> = {
+  ok: '✓',
+  warn: '!',
+  block: '✕',
+};
+
+function GuidedPreflightChecklist({
+  result,
+  running,
+  onFix,
+  onSnoozeExactAlarm,
+}: {
+  result: GuidedPreflightResult | null | undefined;
+  running: boolean;
+  onFix?: (fix: GuidedPreflightFix) => void;
+  onSnoozeExactAlarm?: () => void;
+}) {
+  const theme = useTheme();
+  const appTheme = useAppTheme();
+  if (!result) {
+    return (
+      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: appTheme.spacing.sm }}>
+        {running ? 'Checking guided setup…' : 'Guided setup not checked yet.'}
+      </Text>
+    );
+  }
+  const visible = result.checks.filter((c) => c.status !== 'ok' && !c.snoozedUntil);
+  const snoozed = result.checks.filter((c) => c.status === 'warn' && c.snoozedUntil);
+  return (
+    <View style={{ marginTop: appTheme.spacing.sm }} accessibilityLabel="Guided setup checklist">
+      {visible.length === 0 ? (
+        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+          {`${PREFLIGHT_STATUS_ICON.ok} Guided setup ready.`}
+        </Text>
+      ) : null}
+      {visible.map((check) => (
+        <View key={check.id} style={{ marginTop: appTheme.spacing.xs }}>
+          <Text
+            variant="bodySmall"
+            style={{ color: check.status === 'block' ? theme.colors.error : theme.colors.onSurface, fontWeight: '700' }}
+          >
+            {`${PREFLIGHT_STATUS_ICON[check.status]} ${GUIDED_PREFLIGHT_LABELS[check.id]}`}
+          </Text>
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            {check.message}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: appTheme.spacing.sm }}>
+            {check.fix && onFix ? (
+              <Button compact mode="text" onPress={() => onFix(check.fix!)} accessibilityLabel={`Fix ${GUIDED_PREFLIGHT_LABELS[check.id]}`}>
+                {`Fix: ${GUIDED_PREFLIGHT_FIX_LABELS[check.fix]}`}
+              </Button>
+            ) : null}
+            {check.id === 'exact_alarms' && onSnoozeExactAlarm ? (
+              <Button compact mode="text" onPress={onSnoozeExactAlarm} textColor={theme.colors.onSurfaceVariant}>
+                Not now
+              </Button>
+            ) : null}
+          </View>
+        </View>
+      ))}
+      {snoozed.map((check) => (
+        <Text key={check.id} variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: appTheme.spacing.xs }}>
+          {`${GUIDED_PREFLIGHT_LABELS[check.id]}: reminder paused until ${new Date(check.snoozedUntil!).toLocaleDateString()}.`}
+        </Text>
+      ))}
+    </View>
+  );
 }
 
 export default function SessionPreviewModal({
@@ -35,6 +121,12 @@ export default function SessionPreviewModal({
   onCancel,
   weeklySetsLine,
   diagnosticLocation,
+  startDisabled = false,
+  guidedPreflight = null,
+  preflightRunning = false,
+  onPreflightFix,
+  onSnoozeExactAlarm,
+  onStartInNormal,
 }: SessionPreviewModalProps) {
   const theme = useTheme();
   const appTheme = useAppTheme();
@@ -66,6 +158,8 @@ export default function SessionPreviewModal({
       .map(([goal, weight]) => `${goal.replace('_', ' ')}: ${Math.round(weight * 100)}%`)
       .join(', ');
   }, [plan?.goals]);
+
+  const guidedBlocked = sessionMode === 'guided' && hasBlockingCheck(guidedPreflight);
 
   if (!plan || !visible) return null;
 
@@ -141,6 +235,14 @@ export default function SessionPreviewModal({
                     Guided
                   </Button>
                 </View>
+                {sessionMode === 'guided' ? (
+                  <GuidedPreflightChecklist
+                    result={guidedPreflight}
+                    running={preflightRunning}
+                    onFix={onPreflightFix}
+                    onSnoozeExactAlarm={onSnoozeExactAlarm}
+                  />
+                ) : null}
               </Card.Content>
             </Card>
           </View>
@@ -295,6 +397,24 @@ export default function SessionPreviewModal({
             }}
           >
             <Divider style={{ position: 'absolute', top: 0, left: 0, right: 0, opacity: 0 }} />
+            {guidedBlocked && onStartInNormal ? (
+              <View style={{ marginBottom: appTheme.spacing.sm }}>
+                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: appTheme.spacing.xs }}>
+                  Guided can’t start until the items marked ✕ are fixed.
+                </Text>
+                <Button
+                  mode="outlined"
+                  onPress={onStartInNormal}
+                  disabled={startDisabled}
+                  style={[{ alignSelf: 'stretch' }, tertiaryCapsule.style]}
+                  contentStyle={tertiaryCapsule.contentStyle}
+                  labelStyle={tertiaryCapsule.labelStyle}
+                  accessibilityLabel="Start in Normal mode instead"
+                >
+                  Start in Normal
+                </Button>
+              </View>
+            ) : null}
             <View
               style={{
                 flexDirection: stackActions ? 'column-reverse' : 'row',
@@ -314,6 +434,7 @@ export default function SessionPreviewModal({
               <Button
                 mode="contained"
                 onPress={onConfirm}
+                disabled={startDisabled || guidedBlocked}
                 buttonColor={theme.colors.primary}
                 textColor={theme.colors.onPrimary}
                 style={[{ flex: stackActions ? 0 : 1, minWidth: 0, alignSelf: stackActions ? 'stretch' : undefined }, primaryCapsule.style]}

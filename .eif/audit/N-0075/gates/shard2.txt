@@ -1,0 +1,1025 @@
+
+[1m[46m RUN [49m[22m [36mv4.0.8 [39m[90mC:/Reclaim/app[39m
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[90mstdout[2m | src/lib/mood/__tests__/moodOutbox.test.ts[2m > [22m[2mmoodOutbox[2m > [22m[2mdedupes append by localId
+[22m[39m[Reclaim] [moodOutbox] Migrated legacy AsyncStorage pending mood rows to localData { count: [33m1[39m }
+
+[90mstdout[2m | src/lib/mood/__tests__/moodOutbox.test.ts[2m > [22m[2mmoodOutbox[2m > [22m[2mdedupes append by localId
+[22m[39m[Reclaim] [moodOutbox] Migrated legacy AsyncStorage pending mood rows to localData { count: [33m1[39m }
+
+[90mstdout[2m | src/lib/mood/__tests__/moodOutbox.test.ts[2m > [22m[2mmoodOutbox[2m > [22m[2mmigrates legacy AsyncStorage when localData has no pending rows
+[22m[39m[Reclaim] [moodOutbox] Migrated legacy AsyncStorage pending mood rows to localData { count: [33m1[39m }
+
+ [32m✓[39m src/lib/mood/__tests__/moodOutbox.test.ts[2m > [22mmoodOutbox[2m > [22mdedupes append by localId[33m 1173[2mms[22m[39m
+ [32m✓[39m src/lib/mood/__tests__/moodOutbox.test.ts[2m > [22mmoodOutbox[2m > [22mloads canonical localData when AsyncStorage key is missing[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/mood/__tests__/moodOutbox.test.ts[2m > [22mmoodOutbox[2m > [22mreturns empty when intentional empty array and aligns legacy AsyncStorage[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/mood/__tests__/moodOutbox.test.ts[2m > [22mmoodOutbox[2m > [22mprefers localData canonical rows over stale legacy AsyncStorage[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/mood/__tests__/moodOutbox.test.ts[2m > [22mmoodOutbox[2m > [22mmigrates legacy AsyncStorage when localData has no pending rows[32m 7[2mms[22m[39m
+[90mstderr[2m | src/lib/training/__tests__/routineVolumeMeasurement.test.ts[2m > [22m[2mroutine volume measurement harness[2m > [22m[2mmeasures the two-pass TrainingScreen path across goals × days × equipment × frequency
+[22m[39m[determineSplit] Once-per-week frequency requires at least 3 days/week. Falling back to 'auto'.
+[determineSplit] Once-per-week frequency requires at least 3 days/week. Falling back to 'auto'.
+[determineSplit] Once-per-week frequency requires at least 3 days/week. Falling back to 'auto'.
+[determineSplit] Once-per-week frequency requires at least 3 days/week. Falling back to 'auto'.
+[determineSplit] Once-per-week frequency requires at least 3 days/week. Falling back to 'auto'.
+[determineSplit] Once-per-week frequency requires at least 3 days/week. Falling back to 'auto'.
+[determineSplit] Once-per-week frequency requires at least 3 days/week. Falling back to 'auto'.
+[determineSplit] Once-per-week frequency requires at least 3 days/week. Falling back to 'auto'.
+[determineSplit] Once-per-week frequency requires at least 3 days/week. Falling back to 'auto'.
+[determineSplit] Once-per-week frequency requires at least 3 days/week. Falling back to 'auto'.
+
+ [32m✓[39m src/lib/training/__tests__/routineVolumeMeasurement.test.ts[2m > [22mroutine volume measurement harness[2m > [22mmeasures the two-pass TrainingScreen path across goals × days × equipment × frequency[33m 815[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/programmePersistence.integration.test.ts[2m > [22mR09 weekly programme persistence integration[2m > [22mfive-day account: setup → weekly programme → saved plan → start → history update → reload → future proposal[32m 102[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/programmePersistence.integration.test.ts[2m > [22mR09 weekly programme persistence integration[2m > [22mresolves explicit week/day identity, handles reordered weeks and rejects missing versioned references[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/programmePersistence.integration.test.ts[2m > [22mR09 weekly programme persistence integration[2m > [22mnever materializes an infeasible strength programme[32m 7[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/programmePersistence.integration.test.ts[2m > [22mR09 weekly programme persistence integration[2m > [22mnever materializes an infeasible hybrid programme[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/programmePersistence.integration.test.ts[2m > [22mR09 weekly programme persistence integration[2m > [22mfreezes empty started/guided items and separates actual counts from full frozen prescription[32m 9[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/programmePersistence.integration.test.ts[2m > [22mR09 weekly programme persistence integration[2m > [22mblocks corrupted whole-week contracts and changed dose, but preserves unversioned historical generation[32m 18[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/weeklyDiagnosticsTransport.test.ts[2m > [22mweekly diagnostic transport[2m > [22mretains the complete valid validator result without conflating daily status[32m 28[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/weeklyDiagnosticsTransport.test.ts[2m > [22mweekly diagnostic transport[2m > [22mretains the complete unresolved validator result without conflating daily status[32m 12[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/weeklyDiagnosticsTransport.test.ts[2m > [22mweekly diagnostic transport[2m > [22mretains the complete invalid validator result without conflating daily status[32m 10[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/weeklyDiagnosticsTransport.test.ts[2m > [22mweekly diagnostic transport[2m > [22mtransports real unresolved warnings through preview and four saved weeks without multiplying occurrences[32m 65[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/weeklyDiagnosticsTransport.test.ts[2m > [22mweekly diagnostic transport[2m > [22mkeeps invalid actual allocation errors blocked and summarized once[32m 11[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/weeklyDiagnosticsTransport.test.ts[2m > [22mweekly diagnostic transport[2m > [22mdoes not infer validation success for legacy saved plans or old session snapshots[32m 11[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/weeklyDiagnosticsTransport.test.ts[2m > [22mweekly diagnostic transport[2m > [22mpreserves frozen work and excludes current diagnostics for frozen-only summaries including empty snapshots[32m 11[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Logic (Task 1)[2m > [22mRomanian deadlift should be selectable with only dumbbells (no barbell)[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Logic (Task 1)[2m > [22mRomanian deadlift should be selectable with only barbell (no dumbbells)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Logic (Task 1)[2m > [22mOverhead tricep extension should be selectable with only cable_machine (no dumbbell)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Logic (Task 1)[2m > [22mBarbell bench press should NOT be selectable without bench[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Logic (Task 1)[2m > [22mBarbell bench press should be selectable with both barbell AND bench[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Logic (Task 1)[2m > [22mSquat should NOT be selectable without rack[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Logic (Task 1)[2m > [22mSquat should be selectable with both barbell AND rack[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Logic (Task 1)[2m > [22mPull-ups should be selectable with just pull_up_bar[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Logic (Task 1)[2m > [22mBodyweight exercises with no equipment should always be selectable[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Classification (Task 2)[2m > [22mcable_machine should be classified as machine[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Classification (Task 2)[2m > [22mleg_press_machine should be classified as machine[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Classification (Task 2)[2m > [22mbarbell should be classified as free_weight[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Classification (Task 2)[2m > [22mdumbbells should be classified as free_weight[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Classification (Task 2)[2m > [22mkettlebell should be classified as free_weight[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Classification (Task 2)[2m > [22mpull_up_bar should be classified as bodyweight[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Classification (Task 2)[2m > [22mrings should be classified as bodyweight[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Classification (Task 2)[2m > [22mbench should be classified as other (not free_weight)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Classification (Task 2)[2m > [22mrack should be classified as other[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Classification (Task 2)[2m > [22mlat pulldown should be machine-biased[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Classification (Task 2)[2m > [22mbarbell row should be free-weight-biased[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mEquipment Classification (Task 2)[2m > [22mpull-ups should be bodyweight exercise[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mCompound Detection (Task 3)[2m > [22mBarbell back squat should be compound[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mCompound Detection (Task 3)[2m > [22mDeadlift should be compound[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mCompound Detection (Task 3)[2m > [22mBarbell bench press should be compound[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mCompound Detection (Task 3)[2m > [22mBarbell row should be compound[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mCompound Detection (Task 3)[2m > [22mTricep pushdown should NOT be compound (isolation)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mCompound Detection (Task 3)[2m > [22mBicep curl should NOT be compound (isolation)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mCompound Detection (Task 3)[2m > [22mPlank should NOT be compound (trunk stability)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mLoading Logic (Task 4)[2m > [22mLat pulldown should use nonzero suggested weight for intermediate user[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mLoading Logic (Task 4)[2m > [22mPull-ups should suggest weight of 0 (bodyweight)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mLoading Logic (Task 4)[2m > [22mCable row should use nonzero weight (machine horizontal pull)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mLoading Logic (Task 4)[2m > [22mBarbell row should use free weight defaults[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mPriority Intents (Task 5)[2m > [22mbuildSession should respect priorityIntents ordering[32m 9[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mPriority Intents (Task 5)[2m > [22mchooseExercise should give bonus score to priority intents[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mDecision Trace (Task 6)[2m > [22mDecision trace should include preferences in constraintsApplied[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mDecision Trace (Task 6)[2m > [22mDecision trace should include alternativesSummary with top 3[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mIntegration Tests[2m > [22mUser with only dumbbells should get valid hip_hinge exercises (RDL)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mIntegration Tests[2m > [22mUser without barbell+rack should NOT get squat in exercises[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mIntegration Tests[2m > [22mFull session should build without errors with common gym equipment[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mPush/Pull Session Rules[2m > [22mPull day produces at least 6 exercises at intermediate level with full equipment[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mPush/Pull Session Rules[2m > [22mPush day produces at least 6 exercises at intermediate level with full equipment[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mPush/Pull Session Rules[2m > [22mPush day includes accessory exercises from optional intents[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mPush/Pull Session Rules[2m > [22mPush day MUST NOT include overhead_squat[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mPush/Pull Session Rules[2m > [22mPull day MUST NOT include overhead_squat[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mPush/Pull Session Rules[2m > [22mUpper day MUST NOT include overhead_squat or leg-dominant moves[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mPush/Pull Session Rules[2m > [22mPush session is deterministic for same input[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mLegs/Lower Session Rules[2m > [22mLegs day produces at least 4 exercises and remains leg-focused[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mLegs/Lower Session Rules[2m > [22mLower day produces at least 4 exercises and remains leg-focused[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mbuildSession intentOverrides[2m > [22muses intentOverrides as the required intent list instead of template rules[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mbuildSession intentOverrides[2m > [22mfalls back to template rules when intentOverrides is empty array[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mbuildSession intentOverrides[2m > [22mfalls back to template rules when intentOverrides is undefined[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mbuildSession intentOverrides[2m > [22mpopulates skippedOverrideIntents when an override intent has no candidates[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mbuildSession intentOverrides[2m > [22mdecisionTrace.intent on each exercise from the required loop matches an override intent[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mPrescription semantics guardrails (P0-4)[2m > [22mapplies 21s override reps/sets semantics[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mPrescription semantics guardrails (P0-4)[2m > [22mprevents 1-set elbow-flexion base generation[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mPrescription semantics guardrails (P0-4)[2m > [22mkeeps 21s from collapsing to one set during fatigue adaptation[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mFINAL-FINAL skill guardrails[2m > [22mnever auto-selects handstand across 20 generated upper sessions[32m 38[2mms[22m[39m
+ [32m✓[39m src/lib/training/engine/engine.test.ts[2m > [22mFINAL-FINAL skill guardrails[2m > [22mpallof_press only appears for trunk_stability slots[32m 24[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mdelete-account live schema drift guard[2m > [22mkeeps optional table policy in lockstep and disjoint from live required tables[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mdelete-account live schema drift guard[2m > [22mcovers every snapshot user key using its actual column[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mdelete-account live schema drift guard[2m > [22mdeletes restrictive auth FKs explicitly and public children before parents[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdeletes every table for the authenticated user before deleting auth[32m 24[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mnever deletes auth after routine_suggestions fails[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mnever deletes auth after routine_templates fails[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mnever deletes auth after profiles fails[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table activity_daily even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table app_logs even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table entries even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table insight_feedback even with a missing-relation code[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table logs even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table medication_logs even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table medication_schedules even with a missing-relation code[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table meditation_sessions even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table meds even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table meds_log even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table mindfulness_events even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table mood_checkins even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table mood_entries even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table profiles even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table routine_suggestions even with a missing-relation code[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table routine_templates even with a missing-relation code[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table sleep_candidates even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table sleep_prefs even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table sleep_sessions even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table training_events even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table training_post_session_checkins even with a missing-relation code[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table training_profiles even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table training_program_days even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table training_program_instances even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table training_sessions even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table vitals_daily even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table run_homes even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table run_routes even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip required live table run_sessions even with a missing-relation code[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip a missing run table for code 42P01[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mdoes not skip a missing run table for code PGRST205[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mfails closed even for optional tables on 'column user_id does not exist'[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mfails closed even for optional tables on 'permission denied'[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mfails closed even for optional tables on 'foreign key violation'[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mfails closed even for optional tables on 'could not connect to database'[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mfails closed even for optional tables on 'could not find the table; 42P01; does…'[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mrejects an invalid session without any admin deletes[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionSchema.test.ts[2m > [22mactual delete-account handler sequencing[2m > [22mreports auth deletion failure without claiming success[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/preview/__tests__/outcomePreview.test.tsx[2m > [22mR02 outcome preview state and copy[2m > [22mrenders prescribed run minutes and scopes distance and save claims[32m 10[2mms[22m[39m
+ [32m✓[39m src/lib/training/preview/__tests__/outcomePreview.test.tsx[2m > [22mR02 outcome preview state and copy[2m > [22mrenders an empty selection and an infeasible programme as distinct unavailable states[32m 17[2mms[22m[39m
+ [32m✓[39m src/lib/training/preview/__tests__/outcomePreview.test.tsx[2m > [22mR02 outcome preview state and copy[2m > [22mretains lifting presentation for a valid strength programme[32m 20[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22muses frozen working sets without a set-log replica and does not mutate stored rows[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects unfinished latest work instead of falling back to older success[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects partial latest work instead of falling back to older success[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects skipped latest work instead of falling back to older success[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects missing_plan latest work instead of falling back to older success[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects missing_performed latest work instead of falling back to older success[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects duplicate latest work instead of falling back to older success[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects extra latest work instead of falling back to older success[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects missing_timestamp latest work instead of falling back to older success[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects mixed latest work instead of falling back to older success[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects invalid_rpe latest work instead of falling back to older success[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects external_zero latest work instead of falling back to older success[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects missing_weight latest work instead of falling back to older success[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mdoes not skip an incomplete session to construct two stagnant sessions[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrecognizes improving reps below the top and preserves the two-hold deload[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects mismatched exercise, unit, source, duplicate sessions and legacy numeric input[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mdistinguishes bodyweight zero, assistance and carry/time units[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mholds off-step observations and never increases load when a deload reaches the equipment floor[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mrejects a recent incomplete session even when a caller passes an older successful last map[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mapplies newer qualified evidence without changing the progression increment[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22muses a newer baseline, or a baseline with no history, and preserves v1 replay[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22muses both original load ceiling and caps on direct v1 replay builds[32m 9[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mignores leftover edit timestamps when the baseline has been cleared[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mcannot inherit history with a different load unit[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistory.test.ts[2m > [22mcanonical history to decision[2m > [22mpasses qualification and the applied reason through the committed R04 allocated-day path[32m 21[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.daysBetween.test.ts[2m > [22mstreaks — consecutive day tracking[2m > [22mfirst event starts a streak of 1[32m 14[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.daysBetween.test.ts[2m > [22mstreaks — consecutive day tracking[2m > [22msame day does not increment[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.daysBetween.test.ts[2m > [22mstreaks — consecutive day tracking[2m > [22mconsecutive days build streak[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.daysBetween.test.ts[2m > [22mstreaks — consecutive day tracking[2m > [22mgap of 2+ days resets to 1[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.daysBetween.test.ts[2m > [22mstreaks — shield mechanics[2m > [22mawards shield at 7-day milestone[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.daysBetween.test.ts[2m > [22mstreaks — shield mechanics[2m > [22mshield absorbs a 1-day gap[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.daysBetween.test.ts[2m > [22mstreaks — shield mechanics[2m > [22mshields max at 1[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.daysBetween.test.ts[2m > [22mstreaks — badge progression[2m > [22mearns 3-day badge[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.daysBetween.test.ts[2m > [22mstreaks — badge progression[2m > [22mreports only NEW badges each event[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.daysBetween.test.ts[2m > [22mD8 — daysBetween UTC interpretation risk[2m > [22mconsecutive local days are recognized even near midnight[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.daysBetween.test.ts[2m > [22mD8 — daysBetween UTC interpretation risk[2m > [22misoDate produces local-calendar keys[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.daysBetween.test.ts[2m > [22mstreaks — longest tracking[2m > [22mtracks longest across resets[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/notificationPreferences.test.ts[2m > [22mnotificationPreferences — round-trip[2m > [22mreturns defaults when storage is empty[32m 14[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/notificationPreferences.test.ts[2m > [22mnotificationPreferences — round-trip[2m > [22mpersists and loads preferences[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/notificationPreferences.test.ts[2m > [22mnotificationPreferences — round-trip[2m > [22mnormalizes invalid HHMM to null[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/notificationPreferences.test.ts[2m > [22mnotificationPreferences — round-trip[2m > [22mmood reminder time defaults to 20:00 and normalizes invalid values back to default[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/notificationPreferences.test.ts[2m > [22mnotificationPreferences — round-trip[2m > [22mclamps snoozeMinutes to [1, 240][32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/notificationPreferences.test.ts[2m > [22mquiet hours[2m > [22msame-day window: 09:00–17:00 blocks 12:00[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/notificationPreferences.test.ts[2m > [22mquiet hours[2m > [22msame-day window: 09:00–17:00 allows 08:00[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/notificationPreferences.test.ts[2m > [22mquiet hours[2m > [22movernight window: 22:00–06:00 blocks 23:30[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/notificationPreferences.test.ts[2m > [22mquiet hours[2m > [22movernight window: 22:00–06:00 blocks 04:00[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/notificationPreferences.test.ts[2m > [22mquiet hours[2m > [22mstart === end is treated as disabled[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/notificationPreferences.test.ts[2m > [22mquiet hours[2m > [22mapplyQuietHours pushes time to end of quiet window[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/notificationPreferences.test.ts[2m > [22mD15 — cache/disk divergence on persist failure (fixed)[2m > [22mcache retains old value when setItem throws[32m 2[2mms[22m[39m
+[90mstdout[2m | src/lib/training/__tests__/performanceHistoryApi.test.ts[2m > [22m[2mproduction API and seed boundary[2m > [22m[2mpaginates canonical history and fails the entire seed on a later page error
+[22m[39m[Reclaim DEBUG] [performance seed] history unavailable Error: offline
+    at getRecentExercisePerformances (C:/Reclaim/app/src/lib/api.ts:2592:22)
+    at Module.loadTrainingPerformanceSeed (C:/Reclaim/app/src/lib/training/trainingProgramPerformanceSeed.ts:29:20)
+    at C:/Reclaim/app/src/lib/training/__tests__/performanceHistoryApi.test.ts:74:18
+    at [90mfile:///C:/Reclaim/app/[39mnode_modules/[4m@vitest/runner[24m/dist/index.js:753:20
+
+[90mstdout[2m | src/lib/training/__tests__/performanceHistoryApi.test.ts[2m > [22m[2mproduction API and seed boundary[2m > [22m[2mdistinguishes absent from failed reads and clears stale snapshot evidence in both cases
+[22m[39m[Reclaim DEBUG] [performance seed] history unavailable Error: network unavailable
+    at getRecentExercisePerformances (C:/Reclaim/app/src/lib/api.ts:2592:22)
+    at Module.loadTrainingPerformanceSeed (C:/Reclaim/app/src/lib/training/trainingProgramPerformanceSeed.ts:29:20)
+    at C:/Reclaim/app/src/lib/training/__tests__/performanceHistoryApi.test.ts:89:20
+    at [90mfile:///C:/Reclaim/app/[39mnode_modules/[4m@vitest/runner[24m/dist/index.js:753:20
+
+[90mstdout[2m | src/lib/training/__tests__/performanceHistoryApi.test.ts[2m > [22m[2mproduction API and seed boundary[2m > [22m[2mdistinguishes absent from failed reads and clears stale snapshot evidence in both cases
+[22m[39m[Reclaim DEBUG] [performance seed] history unavailable Error: Training performance history unavailable
+    at getRecentExercisePerformances (C:/Reclaim/app/src/lib/api.ts:2593:22)
+    at Module.loadTrainingPerformanceSeed (C:/Reclaim/app/src/lib/training/trainingProgramPerformanceSeed.ts:29:20)
+    at C:/Reclaim/app/src/lib/training/__tests__/performanceHistoryApi.test.ts:89:20
+    at [90mfile:///C:/Reclaim/app/[39mnode_modules/[4m@vitest/runner[24m/dist/index.js:753:20
+
+[90mstdout[2m | src/lib/training/__tests__/performanceHistoryApi.test.ts[2m > [22m[2mproduction API and seed boundary[2m > [22m[2mkeeps failure explicit in the map-only compatibility export too
+[22m[39m[Reclaim DEBUG] [performance seed] history unavailable Error: offline
+    at getRecentExercisePerformances (C:/Reclaim/app/src/lib/api.ts:2592:22)
+    at loadTrainingPerformanceSeed (C:/Reclaim/app/src/lib/training/trainingProgramPerformanceSeed.ts:29:20)
+    at Module.loadLastSessionPerformanceSeed (C:/Reclaim/app/src/lib/training/trainingProgramPerformanceSeed.ts:39:16)
+    at C:/Reclaim/app/src/lib/training/__tests__/performanceHistoryApi.test.ts:101:5
+    at [90mfile:///C:/Reclaim/app/[39mnode_modules/[4m@vitest/runner[24m/dist/index.js:753:20
+
+[90mstdout[2m | src/lib/training/__tests__/performanceHistoryApi.test.ts[2m > [22m[2mproduction API and seed boundary[2m > [22m[2mpropagates authentication failure and treats an empty requested set as absent without querying
+[22m[39m[Reclaim DEBUG] [performance seed] history unavailable Error: No session
+    at requireUser (C:/Reclaim/app/src/lib/api.ts:34:25)
+    at getRecentExercisePerformances (C:/Reclaim/app/src/lib/api.ts:2579:16)
+    at Module.loadTrainingPerformanceSeed (C:/Reclaim/app/src/lib/training/trainingProgramPerformanceSeed.ts:29:20)
+    at C:/Reclaim/app/src/lib/training/__tests__/performanceHistoryApi.test.ts:110:13
+    at [90mfile:///C:/Reclaim/app/[39mnode_modules/[4m@vitest/runner[24m/dist/index.js:753:20
+
+ [32m✓[39m src/lib/training/__tests__/performanceHistoryApi.test.ts[2m > [22mproduction API and seed boundary[2m > [22mtransports original targets and adjustment evidence through the existing API/seed[32m 8[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistoryApi.test.ts[2m > [22mproduction API and seed boundary[2m > [22mreads owned canonical items, never requires a replica, and covers exercises outside the old fixed seed[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistoryApi.test.ts[2m > [22mproduction API and seed boundary[2m > [22mkeeps unfinished latest work instead of an older completed success in both batch APIs[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistoryApi.test.ts[2m > [22mproduction API and seed boundary[2m > [22mpaginates canonical history and fails the entire seed on a later page error[32m 13[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistoryApi.test.ts[2m > [22mproduction API and seed boundary[2m > [22mdistinguishes absent from failed reads and clears stale snapshot evidence in both cases[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistoryApi.test.ts[2m > [22mproduction API and seed boundary[2m > [22mkeeps failure explicit in the map-only compatibility export too[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/performanceHistoryApi.test.ts[2m > [22mproduction API and seed boundary[2m > [22mpropagates authentication failure and treats an empty requested set as absent without querying[32m 1[2mms[22m[39m
+[90mstderr[2m | src/providers/__tests__/AuthProviderDeletion.test.tsx[2m > [22m[2ma late bootstrap result cannot resurrect the session after SIGNED_OUT
+[22m[39mreact-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+
+[90mstderr[2m | src/providers/__tests__/AuthProviderDeletion.test.tsx[2m > [22m[2mlate refresh events cannot resurrect a server-deleted user
+[22m[39mreact-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+
+[90mstderr[2m | src/providers/__tests__/AuthProviderDeletion.test.tsx[2m > [22m[2man older bootstrap failure cannot overwrite a newer successful login
+[22m[39mreact-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+
+ [32m✓[39m src/providers/__tests__/AuthProviderDeletion.test.tsx[2m > [22ma late bootstrap result cannot resurrect the session after SIGNED_OUT[32m 12[2mms[22m[39m
+ [32m✓[39m src/providers/__tests__/AuthProviderDeletion.test.tsx[2m > [22mlate refresh events cannot resurrect a server-deleted user[32m 2[2mms[22m[39m
+ [32m✓[39m src/providers/__tests__/AuthProviderDeletion.test.tsx[2m > [22man older bootstrap failure cannot overwrite a newer successful login[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/wednesdayPushShape.test.ts[2m > [22mpush day does not repeat a raise[2m > [22mprints the saved week the phone builds[32m 13[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/wednesdayPushShape.test.ts[2m > [22mpush day does not repeat a raise[2m > [22mwrites lateral raises once and a different shoulder exercise second[32m 7[2mms[22m[39m
+[90mstderr[2m | src/components/__tests__/PrivacyOperationGate.test.tsx[2m > [22m[2mremoves sign-in navigation during cleanup, announces busy, and restores it only after release
+[22m[39mreact-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+
+ [32m✓[39m src/components/__tests__/PrivacyOperationGate.test.tsx[2m > [22mremoves sign-in navigation during cleanup, announces busy, and restores it only after release[32m 16[2mms[22m[39m
+ [32m✓[39m src/components/__tests__/PrivacyOperationGate.test.tsx[2m > [22mguards the actual root NavigationContainer, including the Auth route[32m 7[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/warmupAndHate.test.ts[2m > [22mwarmupSetsForWorkingWeight[2m > [22muses 40, 60, and 80 percent rounded to the step[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/warmupAndHate.test.ts[2m > [22mwarmupSetsForWorkingWeight[2m > [22mreturns nothing when there is no working weight[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/warmupAndHate.test.ts[2m > [22mhated exercises and first-compound warm-up[2m > [22mdoes not select a hated exercise[32m 9[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/warmupAndHate.test.ts[2m > [22mhated exercises and first-compound warm-up[2m > [22mstores warm-up rows only on the first compound, outside the working sets[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/smallMuscleVolume.test.ts[2m > [22msmall-muscle weekly sets[2m > [22maims at 10 weekly sets when building muscle is at least 40 percent of the goals[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/smallMuscleVolume.test.ts[2m > [22msmall-muscle weekly sets[2m > [22msplits 10 sets across two exercises when the muscle is trained once a week[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/smallMuscleVolume.test.ts[2m > [22msmall-muscle weekly sets[2m > [22mplans about 10 direct biceps sets on a pull day for a muscle-building mix[32m 11[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/smallMuscleVolume.test.ts[2m > [22msmall-muscle weekly sets[2m > [22ma 50/50 advanced leg day does not put 8 working sets on one lift (dumbbells)[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/smallMuscleVolume.test.ts[2m > [22msmall-muscle weekly sets[2m > [22ma 50/50 advanced leg day does not put 8 working sets on one lift (dumbbell)[32m 4[2mms[22m[39m
+ [32m✓[39m src/theme/__tests__/reclaimScreenLayout.test.ts[2m > [22mlive tab scroll inset[2m > [22madds the tab body, the system inset, and one section gap[32m 1[2mms[22m[39m
+ [32m✓[39m src/theme/__tests__/reclaimScreenLayout.test.ts[2m > [22mlive tab scroll inset[2m > [22mkeeps the listed tab screens off the 140 fudge[32m 63[2mms[22m[39m
+ [32m✓[39m src/theme/__tests__/reclaimScreenLayout.test.ts[2m > [22mlive tab scroll inset[2m > [22mclears the session footer once and keeps auth and the meds sheet on the live inset[32m 10[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/anchorLoad.test.ts[2m > [22mpersonal baselines[2m > [22mkeeps a front squat under the squat the person entered[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/anchorLoad.test.ts[2m > [22mpersonal baselines[2m > [22mdoes not give calf raises the squat default[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/anchorLoad.test.ts[2m > [22mpersonal baselines[2m > [22mkeeps an unlogged carry at the novice per-hand load and a short distance[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/anchorLoad.test.ts[2m > [22mpersonal baselines[2m > [22mdoes not stack two squat variations on a leg day[32m 9[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/anchorLoad.test.ts[2m > [22mrun session length[2m > [22muses 20 minutes, then the 30 minute moderate session from week 3[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionVerification.test.ts[2m > [22mpost-deletion proof[2m > [22mincludes every snapshot key and makes present optional tables mandatory[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionVerification.test.ts[2m > [22mpost-deletion proof[2m > [22msucceeds only with zero exact counts and confirmed auth absence[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionVerification.test.ts[2m > [22mpost-deletion proof[2m > [22mrejects nonzero or unknown count 1[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionVerification.test.ts[2m > [22mpost-deletion proof[2m > [22mrejects nonzero or unknown count null[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionVerification.test.ts[2m > [22mpost-deletion proof[2m > [22mrejects a missing snapshot table and ambiguous auth failure[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionVerification.test.ts[2m > [22mpost-deletion proof[2m > [22mallows only explicitly optional missing tables[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionVerification.test.ts[2m > [22mpost-deletion proof[2m > [22mrejects a surviving auth user even when all domain data is gone[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionVerification.test.ts[2m > [22mpost-deletion proof[2m > [22mdoes not interpret null user without a not-found error as proof[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/accountDeletionVerification.test.ts[2m > [22mpost-deletion proof[2m > [22mrejects empty inventory and malformed user IDs before querying[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/exerciseLoadingProfile.test.ts[2m > [22mexercise loading profile (Phase 1)[2m > [22mlateral raise keeps shoulder classification but requires its own per-dumbbell load source[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/exerciseLoadingProfile.test.ts[2m > [22mexercise loading profile (Phase 1)[2m > [22mthruster default load is a hybrid, not full squat default[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/exerciseLoadingProfile.test.ts[2m > [22mexercise loading profile (Phase 1)[2m > [22mclose grip bench uses horizontal press defaults (not triceps isolation defaults)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/exerciseLoadingProfile.test.ts[2m > [22mexercise loading profile (Phase 1)[2m > [22mfarmers walk prescription reads as carry distance in summaries[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/exerciseLoadingProfile.test.ts[2m > [22mexercise loading profile (Phase 1)[2m > [22m21s is deprioritized vs standard curls for elbow_flexion slot[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/exerciseLoadingProfile.test.ts[2m > [22mexercise loading profile (Phase 1)[2m > [22mdumbbell curl uses 1 kg increments[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/exerciseLoadingProfile.test.ts[2m > [22mexercise loading profile (Phase 1)[2m > [22mbarbell bench uses 2.5 kg increments[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/exerciseLoadingProfile.test.ts[2m > [22mexercise loading profile (Phase 1)[2m > [22mT-bar row load label uses total bar semantics (not cable stack)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/exerciseLoadingProfile.test.ts[2m > [22mexercise loading profile (Phase 1)[2m > [22mexposes a single fallback increment constant for missing-catalog UI[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/exerciseLoadingProfile.test.ts[2m > [22mbuildSession smoke[2m > [22mpush template builds with extended optional intents[32m 9[2mms[22m[39m
+[90mstdout[2m | src/lib/__tests__/medCatalogQa.cli.test.ts[2m > [22m[2mmedCatalogQa CLI output[2m > [22m[2mprints QA report to stdout
+[22m[39m
+MedicationKnowledge catalog QA summary
+Total merged rows: 357
+
+Rows by category (display grouping slug):
+  antipsychotic: 23
+  antibiotic: 17
+  anticonvulsant: 16
+  sleep_aid: 14
+  tricyclic: 10
+  nsaid: 10
+  reflux_acid: 10
+  diabetes_medication: 10
+  benzodiazepine: 9
+  stimulant: 9
+  respiratory: 9
+  ssri: 8
+  antidepressant: 8
+  opioid_analgesic: 8
+  arb: 8
+  beta_blocker: 7
+  statin: 7
+  vitamin_supplement: 7
+  mood_stabilizer: 6
+  cold_symptom_relief: 6
+  antiemetic: 6
+  ace_inhibitor: 6
+  corticosteroid_systemic: 6
+  snri: 5
+  allergy_antihistamine: 5
+  laxative: 5
+  calcium_channel_blocker: 5
+  glp1_agonist: 5
+  immunomodulator: 5
+  hormone_therapy: 5
+  immunosuppressant: 5
+  adhd_non_stimulant: 4
+  muscle_relaxant: 4
+  anticoagulant: 4
+  hormonal_contraceptive: 4
+  substance_use: 4
+  anxiolytic: 3
+  maoi: 3
+  alpha_blocker: 3
+  neurology_adjunct: 3
+  migraine_triptan: 3
+  antiviral: 3
+  antiplatelet: 3
+  cardiovascular: 3
+  bone_health: 3
+  dermatologic: 3
+  hormonal_therapy: 3
+  movement_adjunct: 2
+  pain_analgesic: 2
+  thiazide_diuretic: 2
+  loop_diuretic: 2
+  thyroid_hormone: 2
+  antithyroid: 2
+  lipid_lowering: 2
+  sglt2_inhibitor: 2
+  dementia_therapy: 2
+  ophthalmic: 2
+  antifungal: 2
+  pde5_inhibitor: 2
+  sleep_medication: 2
+  movement_disorder: 2
+  migraine: 2
+  supplement: 1
+  mineralocorticoid_antagonist: 1
+  cardiac_glycoside: 1
+  dpp4_inhibitor: 1
+  urology: 1
+  gout_therapy: 1
+  osteoporosis_therapy: 1
+  bladder_therapy: 1
+  electrolyte_supplement: 1
+  topical_corticosteroid: 1
+  weight_management: 1
+  dmard: 1
+  urologic: 1
+  gout: 1
+
+Top medicationClass labels:
+  Atypical antipsychotic: 13
+  (none): 11
+  Anticonvulsant: 10
+  Tricyclic antidepressant: 9
+  Typical antipsychotic: 9
+  Benzodiazepine: 8
+  NSAID: 8
+  Beta blocker: 7
+  Proton pump inhibitor: 6
+  ARB: 6
+  Statin: 6
+  ADHD stimulant: 5
+  ACE inhibitor: 5
+  Non-benzodiazepine sleep medication: 4
+  Anticonvulsant / mood stabilizer: 4
+  Wake-promoting agent: 4
+  Opioid analgesic: 4
+  Second-generation antihistamine: 4
+  GLP-1 receptor agonist: 4
+  SSRI: 3
+  SNRI: 3
+  Orexin antagonist sleep medication: 3
+  MAOI: 3
+  Alpha-1 blocker: 3
+  Dopamine agonist: 3
+
+Confidence bands:
+  < 0.6: 0
+  0.6–0.8: 333
+  ≥ 0.8: 24
+
+State-impact tags:
+  fatigue_context: 266
+  sleep_interpretation: 116
+  mood_context: 110
+  heart_rate_interpretation: 45
+  pain_perception: 37
+  illness_context: 29
+  appetite_context: 24
+  training_readiness: 20
+  anxiety_interpretation: 16
+  recovery_interpretation: 14
+  hydration_context: 12
+
+Optional field gaps (informational):
+  missing plainEnglishMechanism: 349
+  missing commonUses: 346
+  missing onsetWindow: 356
+  missing durationWindow: 356
+
+Governance validation issues: 0
+
+
+ [32m✓[39m src/lib/__tests__/medCatalogQa.cli.test.ts[2m > [22mmedCatalogQa CLI output[2m > [22mprints QA report to stdout[32m 7[2mms[22m[39m
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mphone/watch Done logs the adjusted target after reload, ignoring stale payload values
+[22m[39m[Reclaim DEBUG] [GUIDED_TRACE] {
+  ts: [32m'2026-12-03T14:47:06.147Z'[39m,
+  delivery: [90mundefined[39m,
+  action: [32m'SET_DONE'[39m,
+  sessionId: [32m'sess-1'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  exerciseId: [32m'barbell_bench_press'[39m,
+  setIndex: [33m2[39m,
+  note: [32m'db_derived_at_fire_time'[39m,
+  source: [32m'phone_notification'[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mphone/watch Done logs the adjusted target after reload, ignoring stale payload values
+[22m[39m[Reclaim DEBUG] [GUIDED_NOTIF_ACTION] {
+  phase: [32m'set_done_persist'[39m,
+  persistPath: [32m'supabase'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  setIndex: [33m2[39m,
+  exerciseId: [32m'barbell_bench_press'[39m
+}
+[Reclaim DEBUG] [GUIDED_TRACE] {
+  ts: [32m'2026-12-03T14:47:06.149Z'[39m,
+  delivery: [90mundefined[39m,
+  action: [32m'QUERY_INVALIDATION'[39m,
+  sessionId: [32m'sess-1'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  exerciseId: [32m'barbell_bench_press'[39m,
+  setIndex: [33m2[39m,
+  queryInvalidation: [33mtrue[39m,
+  writeOnline: [33mtrue[39m,
+  note: [32m'training:* after SET_DONE'[39m,
+  source: [32m'phone_notification'[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mphone/watch Done logs the adjusted target after reload, ignoring stale payload values
+[22m[39m[Reclaim DEBUG] [GUIDED_TRACE] {
+  ts: [32m'2026-12-03T14:47:06.149Z'[39m,
+  delivery: [90mundefined[39m,
+  action: [32m'SET_DONE'[39m,
+  acceptanceReason: [32m'accepted'[39m,
+  sessionId: [32m'sess-1'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  exerciseId: [32m'barbell_bench_press'[39m,
+  setIndex: [33m2[39m,
+  writeOnline: [33mtrue[39m,
+  restSeconds: [33m90[39m,
+  nextCurrentSetIndex: [33m2[39m,
+  source: [32m'phone_notification'[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSET_DONE completes the DB-derived pending set (payload carries no set identity)
+[22m[39m[Reclaim DEBUG] [GUIDED_TRACE] {
+  ts: [32m'2026-12-03T14:47:06.152Z'[39m,
+  delivery: [90mundefined[39m,
+  action: [32m'SET_DONE'[39m,
+  sessionId: [32m'sess-1'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  exerciseId: [32m'bench'[39m,
+  setIndex: [33m1[39m,
+  note: [32m'db_derived_at_fire_time'[39m,
+  source: [32m'phone_notification'[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSET_DONE completes the DB-derived pending set (payload carries no set identity)
+[22m[39m[Reclaim DEBUG] [GUIDED_NOTIF_ACTION] {
+  phase: [32m'set_done_persist'[39m,
+  persistPath: [32m'supabase'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  setIndex: [33m1[39m,
+  exerciseId: [32m'bench'[39m
+}
+[Reclaim DEBUG] [GUIDED_TRACE] {
+  ts: [32m'2026-12-03T14:47:06.152Z'[39m,
+  delivery: [90mundefined[39m,
+  action: [32m'QUERY_INVALIDATION'[39m,
+  sessionId: [32m'sess-1'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  exerciseId: [32m'bench'[39m,
+  setIndex: [33m1[39m,
+  queryInvalidation: [33mtrue[39m,
+  writeOnline: [33mtrue[39m,
+  note: [32m'training:* after SET_DONE'[39m,
+  source: [32m'phone_notification'[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSET_DONE completes the DB-derived pending set (payload carries no set identity)
+[22m[39m[Reclaim DEBUG] [GUIDED_TRACE] {
+  ts: [32m'2026-12-03T14:47:06.153Z'[39m,
+  delivery: [90mundefined[39m,
+  action: [32m'SET_DONE'[39m,
+  acceptanceReason: [32m'accepted'[39m,
+  sessionId: [32m'sess-1'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  exerciseId: [32m'bench'[39m,
+  setIndex: [33m1[39m,
+  writeOnline: [33mtrue[39m,
+  restSeconds: [33m90[39m,
+  nextCurrentSetIndex: [33m2[39m,
+  source: [32m'phone_notification'[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mphone/watch Done cannot record a newly marked unknown load as zero
+[22m[39m[Reclaim DEBUG] [GUIDED_NOTIF_ACTION] Confirm the exercise load on the phone before Done { sessionId: [32m'sess-1'[39m }
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mconsumes an unknown-load Done response so the same key cannot later complete changed work
+[22m[39m[Reclaim DEBUG] [GUIDED_NOTIF_ACTION] Confirm the exercise load on the phone before Done { sessionId: [32m'sess-1'[39m }
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mconsumes an unknown-load Done response so the same key cannot later complete changed work
+[22m[39m[Reclaim DEBUG] [GUIDED_NOTIF_ACTION] duplicate delivery skipped { action: [32m'SET_DONE'[39m, key: [32m'unknown-replay'[39m }
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSKIP_SET persists through applySetSkip on the derived target before scheduling
+[22m[39m[Reclaim DEBUG] [GUIDED_TRACE] {
+  ts: [32m'2026-12-03T14:47:06.155Z'[39m,
+  delivery: [90mundefined[39m,
+  action: [32m'SKIP_SET'[39m,
+  sessionId: [32m'sess-1'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  exerciseId: [32m'bench'[39m,
+  setIndex: [33m1[39m,
+  note: [32m'db_derived_at_fire_time'[39m,
+  source: [32m'phone_notification'[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSKIP_SET persists through applySetSkip on the derived target before scheduling
+[22m[39m[Reclaim DEBUG] [GUIDED_NOTIF_ACTION] {
+  phase: [32m'skip_set_persist'[39m,
+  persistPath: [32m'supabase'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  setIndex: [33m1[39m,
+  exerciseId: [32m'bench'[39m
+}
+[Reclaim DEBUG] [GUIDED_TRACE] {
+  ts: [32m'2026-12-03T14:47:06.155Z'[39m,
+  delivery: [90mundefined[39m,
+  action: [32m'QUERY_INVALIDATION'[39m,
+  sessionId: [32m'sess-1'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  exerciseId: [32m'bench'[39m,
+  setIndex: [33m1[39m,
+  queryInvalidation: [33mtrue[39m,
+  writeOnline: [33mtrue[39m,
+  note: [32m'training:* after SKIP_SET'[39m,
+  source: [32m'phone_notification'[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSKIP_SET persists through applySetSkip on the derived target before scheduling
+[22m[39m[Reclaim DEBUG] [GUIDED_TRACE] {
+  ts: [32m'2026-12-03T14:47:06.155Z'[39m,
+  delivery: [90mundefined[39m,
+  action: [32m'SKIP_SET'[39m,
+  acceptanceReason: [32m'accepted'[39m,
+  sessionId: [32m'sess-1'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  exerciseId: [32m'bench'[39m,
+  setIndex: [33m1[39m,
+  writeOnline: [33mtrue[39m,
+  restSeconds: [33m90[39m,
+  nextCurrentSetIndex: [33m2[39m,
+  source: [32m'phone_notification'[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSET_DONE marks the response key processed AFTER persisting (retry-safe)
+[22m[39m[Reclaim DEBUG] [GUIDED_TRACE] {
+  ts: [32m'2026-12-03T14:47:06.156Z'[39m,
+  delivery: [90mundefined[39m,
+  action: [32m'SET_DONE'[39m,
+  sessionId: [32m'sess-1'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  exerciseId: [32m'bench'[39m,
+  setIndex: [33m1[39m,
+  note: [32m'db_derived_at_fire_time'[39m,
+  source: [32m'phone_notification'[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSET_DONE marks the response key processed AFTER persisting (retry-safe)
+[22m[39m[Reclaim DEBUG] [GUIDED_NOTIF_ACTION] {
+  phase: [32m'set_done_persist'[39m,
+  persistPath: [32m'supabase'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  setIndex: [33m1[39m,
+  exerciseId: [32m'bench'[39m
+}
+[Reclaim DEBUG] [GUIDED_TRACE] {
+  ts: [32m'2026-12-03T14:47:06.156Z'[39m,
+  delivery: [90mundefined[39m,
+  action: [32m'QUERY_INVALIDATION'[39m,
+  sessionId: [32m'sess-1'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  exerciseId: [32m'bench'[39m,
+  setIndex: [33m1[39m,
+  queryInvalidation: [33mtrue[39m,
+  writeOnline: [33mtrue[39m,
+  note: [32m'training:* after SET_DONE'[39m,
+  source: [32m'phone_notification'[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSET_DONE marks the response key processed AFTER persisting (retry-safe)
+[22m[39m[Reclaim DEBUG] [GUIDED_TRACE] {
+  ts: [32m'2026-12-03T14:47:06.156Z'[39m,
+  delivery: [90mundefined[39m,
+  action: [32m'SET_DONE'[39m,
+  acceptanceReason: [32m'accepted'[39m,
+  sessionId: [32m'sess-1'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  exerciseId: [32m'bench'[39m,
+  setIndex: [33m1[39m,
+  writeOnline: [33mtrue[39m,
+  restSeconds: [33m90[39m,
+  nextCurrentSetIndex: [33m2[39m,
+  source: [32m'phone_notification'[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSET_DONE with mismatched issuedAt does not persist
+[22m[39m[Reclaim DEBUG] [GUIDED_NOTIF_ACTION] stale prompt issuedAt — ignoring { action: [32m'SET_DONE'[39m, sessionId: [32m'sess-1'[39m, issuedAt: [32m'old-revision'[39m }
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSET_DONE persist failure does not mark and rethrows for queue retry
+[22m[39m[Reclaim DEBUG] [GUIDED_TRACE] {
+  ts: [32m'2026-12-03T14:47:06.158Z'[39m,
+  delivery: [90mundefined[39m,
+  action: [32m'SET_DONE'[39m,
+  sessionId: [32m'sess-1'[39m,
+  sessionItemId: [32m'item-1'[39m,
+  exerciseId: [32m'bench'[39m,
+  setIndex: [33m1[39m,
+  note: [32m'db_derived_at_fire_time'[39m,
+  source: [32m'phone_notification'[39m
+}
+
+[90mstderr[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSET_DONE persist failure does not mark and rethrows for queue retry
+[22m[39m[Reclaim] [NOTIF_ACTION] SET_DONE failed Error: persist boom
+    at C:/Reclaim/app/src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts:257:59
+    at [90mfile:///C:/Reclaim/app/[39mnode_modules/[4m@vitest/runner[24m/dist/index.js:157:11
+    at [90mfile:///C:/Reclaim/app/[39mnode_modules/[4m@vitest/runner[24m/dist/index.js:753:26
+    at [90mfile:///C:/Reclaim/app/[39mnode_modules/[4m@vitest/runner[24m/dist/index.js:1636:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///C:/Reclaim/app/[39mnode_modules/[4m@vitest/runner[24m/dist/index.js:1602:10[90m)[39m
+    at runTest [90m(file:///C:/Reclaim/app/[39mnode_modules/[4m@vitest/runner[24m/dist/index.js:1309:12[90m)[39m
+    at runSuite [90m(file:///C:/Reclaim/app/[39mnode_modules/[4m@vitest/runner[24m/dist/index.js:1468:8[90m)[39m
+    at runSuite [90m(file:///C:/Reclaim/app/[39mnode_modules/[4m@vitest/runner[24m/dist/index.js:1468:8[90m)[39m
+    at runFiles [90m(file:///C:/Reclaim/app/[39mnode_modules/[4m@vitest/runner[24m/dist/index.js:1526:3[90m)[39m
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSET_DONE with no pending work finalizes instead of only clearing prompts
+[22m[39m[Reclaim DEBUG] [GUIDED_NOTIF_ACTION] no pending work in DB — finalize open session { action: [32m'SET_DONE'[39m, sessionId: [32m'sess-1'[39m }
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22m[2mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22m[2mSET_DONE with no pending work finalizes instead of only clearing prompts
+[22m[39m[Reclaim DEBUG] [GUIDED_NOTIF_ACTION] finalized after no-pending-work Done { sessionId: [32m'sess-1'[39m, verb: [32m'SET_DONE'[39m }
+
+ [32m✓[39m src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22mphone/watch Done logs the adjusted target after reload, ignoring stale payload values[32m 8[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22mSET_DONE completes the DB-derived pending set (payload carries no set identity)[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22mphone/watch Done cannot record a newly marked unknown load as zero[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22mconsumes an unknown-load Done response so the same key cannot later complete changed work[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22mSKIP_SET persists through applySetSkip on the derived target before scheduling[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22mSET_DONE marks the response key processed AFTER persisting (retry-safe)[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22mSET_DONE with mismatched issuedAt does not persist[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22mSET_DONE persist failure does not mark and rethrows for queue retry[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedTrainingNotificationActions.persistence.test.ts[2m > [22mguidedTrainingNotificationActions persistence (fire-time derivation)[2m > [22mSET_DONE with no pending work finalizes instead of only clearing prompts[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/medCatalogQa.test.ts[2m > [22mmedCatalogQa[2m > [22mbuilds a summary with zero governance issues for merged catalog[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/medCatalogQa.test.ts[2m > [22mmedCatalogQa[2m > [22mformatted report includes row totals and confidence bands[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/guidedTraceCapture.test.ts[2m > [22mguidedTraceCapture[2m > [22mkeeps a bounded ring buffer[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/guidedTraceCapture.test.ts[2m > [22mguidedTraceCapture[2m > [22mhydrate merges persisted rows with in-memory buffer[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/guidedTraceCapture.test.ts[2m > [22mguidedTraceCapture[2m > [22mclearGuidedTraceEvents empties buffer and storage key[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/guidedTraceCapture.test.ts[2m > [22mguidedTraceCapture[2m > [22mformatGuidedTracesForExport returns valid JSON[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/guidedTraceCapture.test.ts[2m > [22mguidedTraceCapture persistence debounce[2m > [22mwrites AsyncStorage after debounce window[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mreproduces the audited zero-delta adapter and corrects 100 → 95 through the real reader[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mprojects weight/reps for barbell_bench_press with equipment rounding and reload[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mprojects weight/reps for dumbbell_bench_press with equipment rounding and reload[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mprojects weight/reps for push_ups with equipment rounding and reload[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22muses absolute targets relative to the next frozen prescription, without compounding overlays[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mrest and guidance target the adjusted pending set after jumping into partially completed work[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mleaves assistance reduction unapproved, and safely projects explicit rep-only assistance[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mdoes not interpret farmer_walk units as simple reps[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mdoes not interpret plank units as simple reps[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mdoes not interpret 21s units as simple reps[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mreports invalid input without a promised adjustment: {"currentSetWeight":null}[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mreports invalid input without a promised adjustment: {"currentSetWeight":-1}[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mreports invalid input without a promised adjustment: {"currentSetReps":0}[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mreports invalid input without a promised adjustment: {"currentSetReps":1.5}[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mreports invalid input without a promised adjustment: {"targetReps":0}[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mreports invalid input without a promised adjustment: {"currentSetRpe":null}[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mreports invalid input without a promised adjustment: {"currentSetRpe":11}[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mreports absent RPE and absent next set explicitly[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mdoes not activate automatic set skipping or multiplier-only fatigue output[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mdoes not promise a reduction rounded back to the same load[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mrejects corrupt persisted overlays for every consumer: {"weightDelta":null,"repsDelta":0}[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mrejects corrupt persisted overlays for every consumer: {"weightDelta":-101,"repsDelta":0}[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mrejects corrupt persisted overlays for every consumer: {"weightDelta":0,"repsDelta":-8}[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mretains R06 unit qualification for inconsistent bodyweight and uncalibrated external load[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/autoregulationOverlay.test.ts[2m > [22mR07 applied adjustment contract[2m > [22mnever rewrites already completed work or summary inputs[32m 0[2mms[22m[39m
+[90mstdout[2m | src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22m[2mguidedNotificationActionQueue[2m > [22m[2menqueues unique actions and drains FIFO in order
+[22m[39m[Reclaim DEBUG] [GUIDED_ACTION_QUEUE] enqueued {
+  queueId: [32m'reclaim-training-sess-1::SET_DONE::t1'[39m,
+  action: [32m'SET_DONE'[39m,
+  type: [32m'TRAINING_SET'[39m,
+  depth: [33m1[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22m[2mguidedNotificationActionQueue[2m > [22m[2menqueues unique actions and drains FIFO in order
+[22m[39m[Reclaim DEBUG] [GUIDED_ACTION_QUEUE] enqueued {
+  queueId: [32m'reclaim-training-sess-1::SET_DONE::t2'[39m,
+  action: [32m'SET_DONE'[39m,
+  type: [32m'TRAINING_SET'[39m,
+  depth: [33m2[39m
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22m[2mguidedNotificationActionQueue[2m > [22m[2menqueues unique actions and drains FIFO in order
+[22m[39m[Reclaim DEBUG] [GUIDED_ACTION_QUEUE] duplicate skip { queueId: [32m'reclaim-training-sess-1::SET_DONE::t1'[39m }
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22m[2mguidedNotificationActionQueue[2m > [22m[2menqueues unique actions and drains FIFO in order
+[22m[39m[Reclaim DEBUG] [GUIDED_ACTION_QUEUE] drain done { processed: [33m2[39m, failed: [33m0[39m }
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22m[2mguidedNotificationActionQueue[2m > [22m[2mleaves head on process failure for retry
+[22m[39m[Reclaim DEBUG] [GUIDED_ACTION_QUEUE] enqueued {
+  queueId: [32m'reclaim-training-sess-1::SET_DONE::fail-me'[39m,
+  action: [32m'SET_DONE'[39m,
+  type: [32m'TRAINING_SET'[39m,
+  depth: [33m1[39m
+}
+
+[90mstderr[2m | src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22m[2mguidedNotificationActionQueue[2m > [22m[2mleaves head on process failure for retry
+[22m[39m[Reclaim] [GUIDED_ACTION_QUEUE] process failed — leaving head for retry {
+  queueId: [32m'reclaim-training-sess-1::SET_DONE::fail-me'[39m,
+  error: Error: boom
+      at C:/Reclaim/app/src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts:122:13
+      at run (C:/Reclaim/app/src/lib/notifications/guidedNotificationActionQueue.ts:207:15)
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22m[2mguidedNotificationActionQueue[2m > [22m[2mleaves head on process failure for retry
+[22m[39m[Reclaim DEBUG] [GUIDED_ACTION_QUEUE] drain done { processed: [33m0[39m, failed: [33m1[39m }
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22m[2mguidedNotificationActionQueue[2m > [22m[2mkeeps head when processOne rejects (simulates SET_DONE rethrow)
+[22m[39m[Reclaim DEBUG] [GUIDED_ACTION_QUEUE] enqueued {
+  queueId: [32m'reclaim-training-sess-1::SET_DONE::rethrow-me'[39m,
+  action: [32m'SET_DONE'[39m,
+  type: [32m'TRAINING_SET'[39m,
+  depth: [33m1[39m
+}
+
+[90mstderr[2m | src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22m[2mguidedNotificationActionQueue[2m > [22m[2mkeeps head when processOne rejects (simulates SET_DONE rethrow)
+[22m[39m[Reclaim] [GUIDED_ACTION_QUEUE] process failed — leaving head for retry {
+  queueId: [32m'reclaim-training-sess-1::SET_DONE::rethrow-me'[39m,
+  error: Error: persist boom
+      at C:/Reclaim/app/src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts:132:15
+      at run (C:/Reclaim/app/src/lib/notifications/guidedNotificationActionQueue.ts:207:15)
+}
+
+[90mstdout[2m | src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22m[2mguidedNotificationActionQueue[2m > [22m[2mkeeps head when processOne rejects (simulates SET_DONE rethrow)
+[22m[39m[Reclaim DEBUG] [GUIDED_ACTION_QUEUE] drain done { processed: [33m0[39m, failed: [33m1[39m }
+
+ [32m✓[39m src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22mguidedNotificationActionQueue[2m > [22mserializes guided SET_DONE and skips default body tap[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22mguidedNotificationActionQueue[2m > [22mserializes mindfulness START and skips snooze / body tap[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22mguidedNotificationActionQueue[2m > [22mserializes meditation DONE on active session[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22mguidedNotificationActionQueue[2m > [22menqueues unique actions and drains FIFO in order[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22mguidedNotificationActionQueue[2m > [22mleaves head on process failure for retry[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedNotificationActionQueue.test.ts[2m > [22mguidedNotificationActionQueue[2m > [22mkeeps head when processOne rejects (simulates SET_DONE rethrow)[32m 1[2mms[22m[39m
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mevaluateInsight[2m > [22m[2mreturns highest priority insight when multiple match
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m6[39m, matched: [33m3[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mevaluateInsight[2m > [22m[2muses specificity tie-breaker when priority matches
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m6[39m, matched: [33m1[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mevaluateInsight[2m > [22m[2mreturns null when no condition matches
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m6[39m, matched: [33m0[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mevaluateInsight[2m > [22m[2msupports percentage operators
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m6[39m, matched: [33m1[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mevaluateInsight[2m > [22m[2msupports gt operator with midpoint delta
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m6[39m, matched: [33m1[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mevaluateInsight[2m > [22m[2mcaches evaluation in InsightEngine
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m6[39m, matched: [33m2[39m, suppressed: [33m0[39m }
+[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m6[39m, matched: [33m2[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mevaluateInsight[2m > [22m[2mpasses actionIntent through evaluateAll onto the match
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m1[39m, matched: [33m1[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mevaluateInsight[2m > [22m[2mconsiders stress flag boolean matches
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m6[39m, matched: [33m1[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mevaluateInsight[2m > [22m[2mignores disabled rules even if conditions match
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m6[39m, matched: [33m0[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mevaluateInsight[2m > [22m[2muses tie-breaker: more conditions wins when priorities tie
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m2[39m, matched: [33m2[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mevaluateInsight[2m > [22m[2muses id as final tie-breaker when priority and condition count tie
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m2[39m, matched: [33m2[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mevaluateInsight[2m > [22m[2mresolves calendar and training.lastSessionEnergyKnown for rule conditions
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m1[39m, matched: [33m1[39m, suppressed: [33m0[39m }
+[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m1[39m, matched: [33m0[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mevaluateInsight[2m > [22m[2mresolves sleep.lastNight.avgHeartRate for rule conditions
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m1[39m, matched: [33m1[39m, suppressed: [33m0[39m }
+[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m1[39m, matched: [33m0[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mmood crisis vs dip-watch (insights.json)[2m > [22m[2mfires mood-dip-watch when trend is −15% and last mood is exactly 3
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m2[39m, matched: [33m1[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mmood crisis vs dip-watch (insights.json)[2m > [22m[2mprefers mood-sustained-low over mood-dip-watch when last ≤ 2
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m2[39m, matched: [33m1[39m, suppressed: [33m0[39m }
+
+[90mstdout[2m | src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22m[2mmood crisis vs dip-watch (insights.json)[2m > [22m[2mdoes not fire mood-dip-watch when trend is milder than −15%
+[22m[39m[Reclaim DEBUG] [InsightEngine] evaluateAll { evaluated: [33m2[39m, matched: [33m0[39m, suppressed: [33m0[39m }
+
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mevaluateInsight[2m > [22mreturns highest priority insight when multiple match[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mevaluateInsight[2m > [22muses specificity tie-breaker when priority matches[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mevaluateInsight[2m > [22mreturns null when no condition matches[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mevaluateInsight[2m > [22msupports percentage operators[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mevaluateInsight[2m > [22msupports gt operator with midpoint delta[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mevaluateInsight[2m > [22mcaches evaluation in InsightEngine[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mevaluateInsight[2m > [22mpasses actionIntent through evaluateAll onto the match[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mevaluateInsight[2m > [22mconsiders stress flag boolean matches[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mevaluateInsight[2m > [22mignores disabled rules even if conditions match[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mevaluateInsight[2m > [22muses tie-breaker: more conditions wins when priorities tie[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mevaluateInsight[2m > [22muses id as final tie-breaker when priority and condition count tie[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mevaluateInsight[2m > [22mresolves calendar and training.lastSessionEnergyKnown for rule conditions[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mevaluateInsight[2m > [22mresolves sleep.lastNight.avgHeartRate for rule conditions[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mmood crisis vs dip-watch (insights.json)[2m > [22mfires mood-dip-watch when trend is −15% and last mood is exactly 3[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mmood crisis vs dip-watch (insights.json)[2m > [22mprefers mood-sustained-low over mood-dip-watch when last ≤ 2[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/__tests__/InsightEngine.test.ts[2m > [22mmood crisis vs dip-watch (insights.json)[2m > [22mdoes not fire mood-dip-watch when trend is milder than −15%[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/finalizeTrainingSession.test.ts[2m > [22mfinalizeTrainingSession[2m > [22msets ended_at and summary on session row[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/finalizeTrainingSession.test.ts[2m > [22mfinalizeTrainingSession[2m > [22mclearTrainingSessionNotificationIntents clears session prompts then reconciles[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/finalizeTrainingSession.test.ts[2m > [22mfinalizeTrainingSession[2m > [22mfinalizeTrainingSessionAndCleanup finalizes then clears intents[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/programViewSecurity.test.ts[2m > [22mprogram view security migration contract (live RLS proof is the SQL probe)[2m > [22mchanges only the two view options, atomically and with bounded locks[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/programViewSecurity.test.ts[2m > [22mprogram view security migration contract (live RLS proof is the SQL probe)[2m > [22mkeeps the two-user isolation fixture rollback-only with assertions under authenticated role[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedDuplicateDismiss.test.ts[2m > [22mguidedDuplicateDismiss[2m > [22mtreats TRAINING_SET and TRAINING_REST as guided prompt types[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedDuplicateDismiss.test.ts[2m > [22mguidedDuplicateDismiss[2m > [22mdoes not call dismiss for duplicate TRAINING_SET delivery[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedDuplicateDismiss.test.ts[2m > [22mguidedDuplicateDismiss[2m > [22mdoes not call dismiss for duplicate TRAINING_REST delivery[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedDuplicateDismiss.test.ts[2m > [22mguidedDuplicateDismiss[2m > [22mstill dismisses for non-training duplicate delivery[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedDuplicateDismiss.test.ts[2m > [22mapplyFinallyResponseDismiss (U3.1)[2m > [22mdoes not dismiss now-slot after successful SET_DONE (TRAINING_SET)[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedDuplicateDismiss.test.ts[2m > [22mapplyFinallyResponseDismiss (U3.1)[2m > [22mdoes not dismiss now-slot after successful NEXT_SET (TRAINING_REST)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedDuplicateDismiss.test.ts[2m > [22mapplyFinallyResponseDismiss (U3.1)[2m > [22mstill dismisses in finally for non-guided actions[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/guidedDuplicateDismiss.test.ts[2m > [22mapplyFinallyResponseDismiss (U3.1)[2m > [22mstill dismisses TRAINING_REMINDER in finally (not a shared now-slot prompt)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/dedupSleepSessionsByNight.test.ts[2m > [22msleepNightKey[2m > [22mrolls back before-noon end times to previous day[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/dedupSleepSessionsByNight.test.ts[2m > [22msleepNightKey[2m > [22mreturns raw string for invalid ISO[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/dedupSleepSessionsByNight.test.ts[2m > [22mdedupSleepSessionsByNight[2m > [22mreturns input unchanged for single row[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/dedupSleepSessionsByNight.test.ts[2m > [22mdedupSleepSessionsByNight[2m > [22mdeduplicates two rows for the same night keeping longer[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/dedupSleepSessionsByNight.test.ts[2m > [22mdedupSleepSessionsByNight[2m > [22mprefers preferred source when durations are comparable[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/dedupSleepSessionsByNight.test.ts[2m > [22mdedupSleepSessionsByNight[2m > [22mprefers "main" session_type within preferred source group[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/dedupSleepSessionsByNight.test.ts[2m > [22mdedupSleepSessionsByNight[2m > [22mkeeps rows from different nights[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/dedupSleepSessionsByNight.test.ts[2m > [22mdedupSleepSessionsByNight[2m > [22msorts result most-recent-first[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/dedupSleepSessionsByNight.test.ts[2m > [22mpickLatestDedupedSleepRow[2m > [22mreturns the most recent night after dedup[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/dedupSleepSessionsByNight.test.ts[2m > [22mpickLatestDedupedSleepRow[2m > [22mreturns null for empty input[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - High RPE Rules[2m > [22mshould reduce weight 5% for RPE 9[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - High RPE Rules[2m > [22mshould reduce weight 10% for RPE 10[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - High RPE Rules[2m > [22mshould NOT reduce for normal RPE (7)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - Rep Drop Rules[2m > [22mshould reduce weight when reps drop 20%+[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - Rep Drop Rules[2m > [22mshould apply larger reduction for 30%+ rep drop[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - Strong Performance[2m > [22mshould suggest increase for low RPE exceeding target[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - Strong Performance[2m > [22mshould NOT suggest increase if just meeting target[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - Fatigue Detection[2m > [22mshould detect fatigue from multiple high RPE sets[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - Fatigue Detection[2m > [22mshould detect rising RPE pattern[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - Bodyweight Safety[2m > [22mshould NEVER suggest negative weight[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - Bodyweight Safety[2m > [22mshould reduce target reps for bodyweight exercises instead of weight[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mSession Fatigue Detection[2m > [22mshould report low fatigue for fresh sets[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mSession Fatigue Detection[2m > [22mshould report high fatigue for many high RPE sets[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mRest Time Adjustment[2m > [22mshould extend rest for high RPE[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mRest Time Adjustment[2m > [22mshould extend more for RPE 10[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mRest Time Adjustment[2m > [22mshould shorten for low RPE[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mRest Time Adjustment[2m > [22mshould maintain minimum rest of 45 seconds[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - Trace Integrity[2m > [22mshould include rule ID in all adjustments[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - Trace Integrity[2m > [22mshould include confidence in all adjustments[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/runtime/__tests__/autoregulation.test.ts[2m > [22mAutoregulation - Trace Integrity[2m > [22mshould include human-readable message[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/doubleProgression.test.ts[2m > [22mexplicit v1 double-progression replay[2m > [22mall sets at top of range with RPE <= 8 → +2.5kg upper body[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/doubleProgression.test.ts[2m > [22mexplicit v1 double-progression replay[2m > [22mall sets at top of range → +5kg lower body[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/doubleProgression.test.ts[2m > [22mexplicit v1 double-progression replay[2m > [22mreps below range → hold with a rep goal[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/doubleProgression.test.ts[2m > [22mexplicit v1 double-progression replay[2m > [22mRPE 9-10 → hold even at top of rep range[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/doubleProgression.test.ts[2m > [22mexplicit v1 double-progression replay[2m > [22mtwo consecutive holds → deload 10% rounded to step[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/doubleProgression.test.ts[2m > [22mexplicit v1 double-progression replay[2m > [22mbodyweight at 3×12 → suggest adding weight, never prescribe 0kg copy[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/doubleProgression.test.ts[2m > [22mexplicit v1 double-progression replay[2m > [22mbodyweight below cap → progress by reps[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/doubleProgression.test.ts[2m > [22mexplicit v1 double-progression replay[2m > [22mreturns null with no history[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/doubleProgression.test.ts[2m > [22mexplicit v1 hold-streak replay[2m > [22mcounts consecutive failed sessions at the same weight (newest first)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/doubleProgression.test.ts[2m > [22mexplicit v1 hold-streak replay[2m > [22mbreaks streak when a session met the increase criteria[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/doubleProgression.test.ts[2m > [22mexplicit v1 hold-streak replay[2m > [22mbreaks streak when weight moved up between sessions[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/doubleProgression.test.ts[2m > [22mhelpers[2m > [22mmeetsIncreaseCriteria requires every set at top of range under the RPE cap[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/doubleProgression.test.ts[2m > [22mhelpers[2m > [22msummarizes mixed-rep sessions honestly[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/trainingTimedPlan.test.ts[2m > [22mdecideTrainingPromptPlan (timed grace + firedAt)[2m > [22mkeeps future timed intents in the plan unchanged[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/trainingTimedPlan.test.ts[2m > [22mdecideTrainingPromptPlan (timed grace + firedAt)[2m > [22mkeeps past-due timed intent inside grace with stable signature parts[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/trainingTimedPlan.test.ts[2m > [22mdecideTrainingPromptPlan (timed grace + firedAt)[2m > [22mexcludes timed intent when firedAt is set (even inside grace)[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/trainingTimedPlan.test.ts[2m > [22mdecideTrainingPromptPlan (timed grace + firedAt)[2m > [22mexcludes timed intent beyond cancel grace[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/trainingTimedPlan.test.ts[2m > [22mdecideTrainingPromptPlan (immediate firedAt regression)[2m > [22memits immediate plan when no scheduledAt and no firedAt[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/notifications/__tests__/trainingTimedPlan.test.ts[2m > [22mdecideTrainingPromptPlan (immediate firedAt regression)[2m > [22mexcludes immediate prompt when firedAt is set[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/localData/__tests__/smallModuleMirrors.clearBlob.test.ts[2m > [22msmallModuleMirrors clearBlobMirrorForDomain[2m > [22mdeletes row for domain + user[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/localData/__tests__/smallModuleMirrors.clearBlob.test.ts[2m > [22msmallModuleMirrors clearBlobMirrorForDomain[2m > [22mno-ops empty user id[32m 0[2mms[22m[39m
+[90mstderr[2m | src/components/__tests__/InsightCard.test.tsx[2m > [22m[2mInsightCard snapshots[2m > [22m[2mmatches snapshot in light theme
+[22m[39mreact-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+
+[90mstderr[2m | src/components/__tests__/InsightCard.test.tsx[2m > [22m[2mInsightCard snapshots[2m > [22m[2mmatches snapshot in dark theme
+[22m[39mreact-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+
+ [32m✓[39m src/components/__tests__/InsightCard.test.tsx[2m > [22mInsightCard snapshots[2m > [22mmatches snapshot in light theme[32m 5[2mms[22m[39m
+ [32m✓[39m src/components/__tests__/InsightCard.test.tsx[2m > [22mInsightCard snapshots[2m > [22mmatches snapshot in dark theme[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/progressionEvidence.test.ts[2m > [22mprogression evidence qualification[2m > [22mdoes not label increasing repetitions as stagnant sessions[32m 9[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/progressionEvidence.test.ts[2m > [22mprogression evidence qualification[2m > [22mdoes not combine different amounts of work or missing work into a hold streak[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/progressionEvidence.test.ts[2m > [22mprogression evidence qualification[2m > [22mrequires the known planned work and completed session before progression[32m 8[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/progressionEvidence.test.ts[2m > [22mprogression evidence qualification[2m > [22mdoes not treat an uncalibrated external load as bodyweight[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/progressionEvidence.test.ts[2m > [22mprogression evidence qualification[2m > [22mdoes not infer full working-load achievement from a heavier single set[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22msleep-night key parity (SL-01)[2m > [22mUI dedup and consolidation agree at 0:00 local[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22msleep-night key parity (SL-01)[2m > [22mUI dedup and consolidation agree at 1:00 local[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22msleep-night key parity (SL-01)[2m > [22mUI dedup and consolidation agree at 5:00 local[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22msleep-night key parity (SL-01)[2m > [22mUI dedup and consolidation agree at 7:00 local[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22msleep-night key parity (SL-01)[2m > [22mUI dedup and consolidation agree at 11:00 local[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22msleep-night key parity (SL-01)[2m > [22mUI dedup and consolidation agree at 12:00 local[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22msleep-night key parity (SL-01)[2m > [22mUI dedup and consolidation agree at 15:00 local[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22msleep-night key parity (SL-01)[2m > [22mUI dedup and consolidation agree at 20:00 local[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22msleep-night key parity (SL-01)[2m > [22mUI dedup and consolidation agree at 23:00 local[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22mnoon-cutoff rule behavior[2m > [22msession ending before noon is rolled back to the previous local day[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22mnoon-cutoff rule behavior[2m > [22msession ending at noon is NOT rolled back[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22mnoon-cutoff rule behavior[2m > [22msession ending in the afternoon is NOT rolled back[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22mnoon-cutoff rule behavior[2m > [22msession ending at midnight is rolled back[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/sleep/__tests__/sleepNightKey.test.ts[2m > [22mnoon-cutoff rule behavior[2m > [22mbefore-noon results differ from raw UTC date for morning sessions[32m 0[2mms[22m[39m
+ [32m✓[39m src/components/meds/__tests__/medDetailComponents.test.tsx[2m > [22mCatalogEducationBlock presentation[2m > [22muses unreviewed reference mode for a catalogue match without review metadata[32m 3[2mms[22m[39m
+ [32m✓[39m src/components/meds/__tests__/medDetailComponents.test.tsx[2m > [22mCatalogEducationBlock presentation[2m > [22muses general profile mode when catalogue does not match[32m 0[2mms[22m[39m
+ [32m✓[39m src/components/meds/__tests__/medDetailComponents.test.tsx[2m > [22mCatalogEducationBlock presentation[2m > [22mmatched catalogue row retains its mechanism text (read-only source)[32m 0[2mms[22m[39m
+ [32m✓[39m src/components/meds/__tests__/medDetailComponents.test.tsx[2m > [22mMedContextNotesBlock presentation[2m > [22mexposes empty-state copy for general profile[32m 0[2mms[22m[39m
+ [32m✓[39m src/components/meds/__tests__/medDetailComponents.test.tsx[2m > [22mMedContextNotesBlock presentation[2m > [22mproduces notes when mood signals warrant[32m 0[2mms[22m[39m
+ [32m✓[39m src/components/meds/__tests__/medDetailComponents.test.tsx[2m > [22mMedScheduleBlock presentation[2m > [22mresolves PRN schedule mode[32m 0[2mms[22m[39m
+ [32m✓[39m src/components/meds/__tests__/medDetailComponents.test.tsx[2m > [22mMedScheduleBlock presentation[2m > [22mresolves scheduled mode for fixed schedules[32m 0[2mms[22m[39m
+ [32m✓[39m src/components/meds/__tests__/medDetailComponents.test.tsx[2m > [22mMedDoseHistoryBlock presentation[2m > [22muses PRN-specific empty copy[32m 0[2mms[22m[39m
+ [32m✓[39m src/components/meds/__tests__/medDetailComponents.test.tsx[2m > [22mMedDoseHistoryBlock presentation[2m > [22muses scheduled empty copy for general profile[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/ledger/__tests__/computeExplanations.test.ts[2m > [22mcomputeExplanations[2m > [22mreturns empty under sufficiency gate[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/insights/ledger/__tests__/computeExplanations.test.ts[2m > [22mcomputeExplanations[2m > [22mreturns observational why when enough paired points and correlation[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/insights/ledger/__tests__/computeExplanations.test.ts[2m > [22mcomputeExplanations[2m > [22mattachLedgerWhyToMatches fills empty why[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/insights/ledger/__tests__/computeExplanations.test.ts[2m > [22mcomputeExplanations[2m > [22mexports min paired constant[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/meditationTiming.regression.test.ts[2m > [22mD11 — mixed script index mapping (fixed)[2m > [22mPMR script (first step has no seconds)[2m > [22mboundaries exclude the non-timed intro but scriptIndices map back correctly[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/meditationTiming.regression.test.ts[2m > [22mD11 — mixed script index mapping (fixed)[2m > [22mPMR script (first step has no seconds)[2m > [22mreturns script index 1 during first 30s (Breath step)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/meditationTiming.regression.test.ts[2m > [22mD11 — mixed script index mapping (fixed)[2m > [22mPMR script (first step has no seconds)[2m > [22mreturns script index 2 after 30s (Feet step)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/meditationTiming.regression.test.ts[2m > [22mD11 — mixed script index mapping (fixed)[2m > [22mSafe Ring script (first step has no seconds)[2m > [22mscriptIndices map to correct script positions[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/meditationTiming.regression.test.ts[2m > [22mD11 — mixed script index mapping (fixed)[2m > [22mSafe Ring script (first step has no seconds)[2m > [22melapsed within first timed step returns script index 1[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/meditationTiming.regression.test.ts[2m > [22mD11 — mixed script index mapping (fixed)[2m > [22mSafe Ring script (first step has no seconds)[2m > [22melapsed beyond all boundaries returns last timed script index (4)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/meditationTiming.regression.test.ts[2m > [22mD11 — mixed script index mapping (fixed)[2m > [22mall-timed scripts (unchanged behavior)[2m > [22mscript index equals timed-segment index when all steps have seconds[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/meditationTiming.regression.test.ts[2m > [22mD11 — mixed script index mapping (fixed)[2m > [22mscript with non-timed step in the middle[2m > [22mscriptIndices skip non-timed step[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/meditationTiming.regression.test.ts[2m > [22mD11 — mixed script index mapping (fixed)[2m > [22mscript with non-timed step in the middle[2m > [22mafter first timed step returns script index 2 (C), skipping non-timed B[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/dateUtils.test.ts[2m > [22mDate Utils - Local Timezone Handling[2m > [22mformatLocalDateYYYYMMDD[2m > [22mshould format dates in local timezone (not UTC)[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/training/dateUtils.test.ts[2m > [22mDate Utils - Local Timezone Handling[2m > [22mformatLocalDateYYYYMMDD[2m > [22mshould handle dates correctly regardless of timezone offset[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/dateUtils.test.ts[2m > [22mDate Utils - Local Timezone Handling[2m > [22mformatLocalDateYYYYMMDD[2m > [22mshould format dates consistently[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/dateUtils.test.ts[2m > [22mDate Utils - Local Timezone Handling[2m > [22mformatLocalDateYYYYMMDD[2m > [22mshould pad month and day with zeros[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/dateUtils.test.ts[2m > [22mDate Utils - Local Timezone Handling[2m > [22mgetTodayLocalYYYYMMDD[2m > [22mshould return today's date in local timezone[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/dateUtils.test.ts[2m > [22mDate Utils - Local Timezone Handling[2m > [22mgetTodayLocalYYYYMMDD[2m > [22mshould not drift to previous day in timezones ahead of UTC[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/dateUtils.test.ts[2m > [22mDate Utils - Local Timezone Handling[2m > [22mTimezone regression prevention[2m > [22mshould prevent weekday drift in timezones ahead of UTC[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/health/restingHrDailyRows.test.ts[2m > [22mbucketRestingHrSamplesToDailyRows[2m > [22mreturns empty for empty input[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/health/restingHrDailyRows.test.ts[2m > [22mbucketRestingHrSamplesToDailyRows[2m > [22mgroups multiple samples on the same local day and averages[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/health/restingHrDailyRows.test.ts[2m > [22mbucketRestingHrSamplesToDailyRows[2m > [22msorts days ascending[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/forecastJournal.test.ts[2m > [22mforecast grading copy[2m > [22mgrades an over-pessimistic forecast honestly[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/forecastJournal.test.ts[2m > [22mforecast grading copy[2m > [22macknowledges a rough day that was rough[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/forecastJournal.test.ts[2m > [22mforecast grading copy[2m > [22mgrades an over-optimistic forecast honestly[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/forecastJournal.test.ts[2m > [22mforecastHit[2m > [22mscores tone vs mood bands[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/forecastJournal.test.ts[2m > [22mforecast journal (store + grade)[2m > [22mstores today's forecast and grades it once with the check-in mood[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/forecastJournal.test.ts[2m > [22mforecast journal (store + grade)[2m > [22ma graded entry is frozen against later forecast overwrites[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/forecastJournal.test.ts[2m > [22mforecast journal (store + grade)[2m > [22mreturns null when there is nothing to grade[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.test.ts[2m > [22mstreaks isoDate local-day correctness (E6)[2m > [22mattributes a late-night local event to the local calendar day, not UTC[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.test.ts[2m > [22mstreaks isoDate local-day correctness (E6)[2m > [22mattributes an early-morning local event to the local calendar day[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.test.ts[2m > [22mstreaks isoDate local-day correctness (E6)[2m > [22mrecognizes consecutive local days as a streak[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/streaks.test.ts[2m > [22mstreaks isoDate local-day correctness (E6)[2m > [22mlocal midnight does not shift the streak date[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/localData/__tests__/signalLedgerRepository.test.ts[2m > [22mflattenInsightContextToLedgerRows[2m > [22mextracts finite numeric factors and skips missing[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/localData/__tests__/signalLedgerRepository.test.ts[2m > [22mflattenInsightContextToLedgerRows[2m > [22mreturns empty for empty-ish context[32m 1[2mms[22m[39m
+ [32m✓[39m src/startup/__tests__/startupRouteTarget.test.ts[2m > [22mstartupRouteTarget[2m > [22mdoes not send a retry probe to onboarding[32m 1[2mms[22m[39m
+ [32m✓[39m src/startup/__tests__/startupRouteTarget.test.ts[2m > [22mstartupRouteTarget[2m > [22mkeeps Welcome for a confirmed new profile[32m 0[2mms[22m[39m
+ [32m✓[39m src/startup/__tests__/startupRouteTarget.test.ts[2m > [22mstartupRouteTarget[2m > [22mdoes not treat a signed-out session as retry[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/sessionWorkAuthority.test.ts[2m > [22msessionWorkAuthority[2m > [22mfirst pending set skips performed indices[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/sessionWorkAuthority.test.ts[2m > [22msessionWorkAuthority[2m > [22mderiveActiveWorkTarget scans forward from cursor[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/sessionWorkAuthority.test.ts[2m > [22msessionWorkAuthority[2m > [22mresolveNotificationPresentation always derives work from DB, ignoring backward hints[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/sessionWorkAuthority.test.ts[2m > [22msessionWorkAuthority[2m > [22mresolveExerciseIndexFromSession clamps cursor[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/training/__tests__/sessionWorkAuthority.test.ts[2m > [22msessionWorkAuthority[2m > [22misExerciseFullyLoggedOnItem requires every planned index, not just count[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/appLogsSelectPolicy.test.ts[2m > [22mapp_logs anonymous read[2m > [22mkeeps owner reads and anonymous inserts in the checked-in recipe[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/appLogsSelectPolicy.test.ts[2m > [22mapp_logs anonymous read[2m > [22mcloses the same SELECT hole on the logs setup recipe[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/appLogsSelectPolicy.test.ts[2m > [22mapp_logs anonymous read[2m > [22mreplaces only the unsafe live SELECT and leaves inserts alone[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/experiments/__tests__/behavioralExperiment.test.ts[2m > [22mbehavioralExperiment[2m > [22mexposes evening wind-down metadata[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/experiments/__tests__/behavioralExperiment.test.ts[2m > [22mbehavioralExperiment[2m > [22mcomputes day progress from startedAt[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/adminFunctionSecurity.test.ts[2m > [22mrevokes PUBLIC and client grants while explicitly retaining service role[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/adminFunctionSecurity.test.ts[2m > [22mretains actual role-denial and signup assertions in a rollback-only probe[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/medicationEditConversion.test.ts[2m > [22mmedication edit conversion policy[2m > [22mscheduled → PRN is represented only by the PRN marker (no lingering times/days in model)[32m 1[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/medicationEditConversion.test.ts[2m > [22mmedication edit conversion policy[2m > [22mPRN → scheduled requires a proper fixed schedule for isScheduledMed[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/medicationEditConversion.test.ts[2m > [22mmedication edit conversion policy[2m > [22mmissing schedule is neither PRN nor scheduled-for-adherence[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/health/__tests__/activeEnergyKcal.test.ts[2m > [22mkcalFromActiveEnergyRecord[2m > [22mprefers kilocalories when both Android energy fields are present[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/health/__tests__/activeEnergyKcal.test.ts[2m > [22mkcalFromActiveEnergyRecord[2m > [22mconverts small calories when kilocalories are absent[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/health/__tests__/activeEnergyKcal.test.ts[2m > [22mkcalFromActiveEnergyRecord[2m > [22mkeeps a legacy calories field that is already in kcal[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/health/__tests__/activeEnergyKcal.test.ts[2m > [22mkcalFromActiveEnergyRecord[2m > [22mreturns 0 when the record has no energy[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/meditationAfterWakeDaily.test.ts[2m > [22mmeditationAfterWakeDaily[2m > [22mreturns false until marked for today[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/analytics/__tests__/accountWindow.test.ts[2m > [22msummarizeAccountWindow[2m > [22mcounts finished work inside the window and ignores an open session[32m 2[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m55 passed[39m[22m[90m (55)[39m
+[2m      Tests [22m [1m[32m442 passed[39m[22m[90m (442)[39m
+[2m   Start at [22m 16:46:42
+[2m   Duration [22m 52.22s[2m (transform 2.37s, setup 2.16s, collect 16.61s, tests 3.11s, environment 7ms, prepare 3.84s)[22m
+
+exit 0

@@ -155,6 +155,51 @@ export async function scheduleTrainingTimedPrompt(
   return key;
 }
 
+export type PromoteGuidedStartResult =
+  | 'promoted'
+  | 'no_timed_intent'
+  | 'not_a_set_prompt'
+  | 'already_delivered'
+  | 'now_prompt_exists';
+
+/**
+ * Guided prep finished in the app (N-0075 A5): the first-set prompt scheduled at
+ * "prep end" moves from the timed slot to the now slot, so it arrives immediately
+ * instead of whenever the OS alarm fires. One reconcile; never two prompts:
+ * - the timed slot is cleared in the same pass the now slot is written;
+ * - an already-fired / already-due timed prompt is left alone;
+ * - an existing now prompt (e.g. a Done tapped during prep) wins and only the timed slot is dropped.
+ */
+export async function promoteGuidedStartPromptToNow(
+  sessionId: string,
+  nowMs: number = Date.now(),
+): Promise<PromoteGuidedStartResult> {
+  const timedKey = trainingTimedIntentKey(sessionId);
+  const timed = await getIntent(timedKey);
+  if (!timed?.data) return 'no_timed_intent';
+  if (timed.data.type !== 'TRAINING_SET') return 'not_a_set_prompt';
+  const dueMs = typeof timed.data.scheduledAt === 'string' ? Date.parse(timed.data.scheduledAt) : Number.NaN;
+  if (timed.data.firedAt || !Number.isFinite(dueMs) || dueMs <= nowMs) return 'already_delivered';
+
+  try {
+    const { cancelGuidedRestEndTimer } = await import('@/lib/training/guidedRestEndTimer');
+    cancelGuidedRestEndTimer(sessionId, 'prep_complete_promote');
+  } catch (err) {
+    if (__DEV__) logger.debug('[TRAINING_NOTIF] cancel rest-end timer failed', err);
+  }
+
+  const nowKey = trainingNowIntentKey(sessionId);
+  const nowExists = Boolean((await getIntent(nowKey))?.data);
+  await clearIntent(timedKey);
+  if (!nowExists) {
+    const { scheduledAt: _scheduledAt, firedAt: _firedAt, ...rest } = timed.data;
+    await setIntent(nowKey, { ...rest, issuedAt: new Date(nowMs).toISOString() });
+  }
+  await reconcileNotifications();
+  logger.debug('[TRAINING_NOTIF] guided start prompt promoted to now', { sessionId, nowExists });
+  return nowExists ? 'now_prompt_exists' : 'promoted';
+}
+
 /** Clear the timed prompt slot (e.g. rest skipped / extended) and dismiss its OS tile. */
 export async function clearTrainingTimedPrompt(sessionId: string): Promise<void> {
   try {

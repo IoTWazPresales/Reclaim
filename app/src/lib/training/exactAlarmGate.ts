@@ -1,21 +1,49 @@
 /**
- * Exact-alarm gate for guided training (U4).
+ * Exact-alarm and battery-optimisation gates for guided training (U4, N-0075 A4).
  *
- * Soft UX only: never blocks guided start. FGS rest-end timer remains primary;
- * OS exact date alarms stay best-effort when the user grants Alarms & reminders.
+ * Soft checks only: neither blocks guided start. The FGS rest-end timer remains the
+ * primary delivery; OS exact date alarms stay best-effort when the user grants
+ * Alarms & reminders. The guided preflight (guidedPreflight.ts) reports both as `warn`.
+ *
+ * "Not now" on the exact-alarm warning is an expiring snooze: it lapses after the
+ * duration the caller passes (guidedPreflight policy block) and is ignored as soon as
+ * the exact-alarm status differs from the status at snooze time.
  */
-import { Alert, Linking, NativeModules, Platform } from 'react-native';
+import { Linking, NativeModules, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logger } from '@/lib/logger';
 
-const SNOOZE_KEY = '@reclaim/exact_alarm_prompt_snooze_v1';
+/** Pre-N-0075 permanent snooze ('1'). Read once to clear it; it no longer suppresses anything. */
+const LEGACY_SNOOZE_KEY = '@reclaim/exact_alarm_prompt_snooze_v1';
+const SNOOZE_KEY = '@reclaim/exact_alarm_prompt_snooze_v2';
 
 type ExactAlarmNativeModule = {
   canScheduleExactAlarms: () => Promise<boolean>;
   openExactAlarmSettings: () => Promise<boolean>;
+  isIgnoringBatteryOptimizations?: () => Promise<boolean>;
+  openBatteryOptimizationSettings?: () => Promise<boolean>;
 };
 
-const native = NativeModules.ExactAlarmModule as ExactAlarmNativeModule | undefined;
+function nativeModule(): ExactAlarmNativeModule | undefined {
+  return NativeModules.ExactAlarmModule as ExactAlarmNativeModule | undefined;
+}
+
+export type ExactAlarmSnooze = {
+  untilMs: number;
+  /** Exact-alarm status when the user chose "Not now". */
+  allowedAtSnooze: boolean | null;
+};
+
+/** Pure helper — exported for unit tests. */
+export function isExactAlarmSnoozeActive(
+  snooze: ExactAlarmSnooze | null,
+  allowedNow: boolean | null,
+  nowMs: number,
+): boolean {
+  if (!snooze) return false;
+  if (!Number.isFinite(snooze.untilMs) || nowMs >= snooze.untilMs) return false;
+  return snooze.allowedAtSnooze === allowedNow;
+}
 
 /** Pure helper — exported for unit tests. */
 export function shouldPromptExactAlarm(opts: {
@@ -32,6 +60,7 @@ export function shouldPromptExactAlarm(opts: {
 
 export async function canScheduleExactAlarmsAsync(): Promise<boolean | null> {
   if (Platform.OS !== 'android') return true;
+  const native = nativeModule();
   if (!native?.canScheduleExactAlarms) {
     logger.debug('[GUIDED_EXACT_ALARM] native module missing — skipping check');
     return null;
@@ -44,9 +73,18 @@ export async function canScheduleExactAlarmsAsync(): Promise<boolean | null> {
   }
 }
 
+async function openAppSettingsFallback(): Promise<void> {
+  try {
+    await Linking.openSettings();
+  } catch (e) {
+    if (__DEV__) logger.debug('[GUIDED_EXACT_ALARM] openSettings fallback failed', e);
+  }
+}
+
 export async function openExactAlarmSettingsAsync(): Promise<void> {
   if (Platform.OS !== 'android') return;
   try {
+    const native = nativeModule();
     if (native?.openExactAlarmSettings) {
       await native.openExactAlarmSettings();
       return;
@@ -54,67 +92,81 @@ export async function openExactAlarmSettingsAsync(): Promise<void> {
   } catch (e) {
     logger.warn('[GUIDED_EXACT_ALARM] openExactAlarmSettings failed — falling back', e);
   }
-  try {
-    await Linking.openSettings();
-  } catch {
-    // no-op
-  }
+  await openAppSettingsFallback();
 }
 
-async function isSnoozed(): Promise<boolean> {
-  try {
-    return (await AsyncStorage.getItem(SNOOZE_KEY)) === '1';
-  } catch {
-    return false;
+/**
+ * Battery optimisation exemption (PowerManager.isIgnoringBatteryOptimizations).
+ * null when the native method is missing (older build) or the call fails.
+ */
+export async function isIgnoringBatteryOptimizationsAsync(): Promise<boolean | null> {
+  if (Platform.OS !== 'android') return true;
+  const native = nativeModule();
+  if (!native?.isIgnoringBatteryOptimizations) {
+    logger.debug('[GUIDED_BATTERY] native method missing — skipping check');
+    return null;
   }
-}
-
-async function setSnoozed(value: boolean): Promise<void> {
   try {
-    if (value) await AsyncStorage.setItem(SNOOZE_KEY, '1');
-    else await AsyncStorage.removeItem(SNOOZE_KEY);
-  } catch {
-    // no-op
+    return Boolean(await native.isIgnoringBatteryOptimizations());
+  } catch (e) {
+    logger.warn('[GUIDED_BATTERY] isIgnoringBatteryOptimizations failed', e);
+    return null;
   }
 }
 
 /**
- * Soft prompt when exact alarms are denied. Always resolves; never refuses guided.
+ * Opens the system battery-optimisation list (ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).
+ * Reclaim does not declare REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; the user picks Reclaim there.
  */
-export async function ensureExactAlarmPromptForGuided(): Promise<'allowed' | 'prompted' | 'skipped'> {
-  if (Platform.OS !== 'android') return 'skipped';
-
-  const allowed = await canScheduleExactAlarmsAsync();
-  if (allowed === true) {
-    await setSnoozed(false);
-    return 'allowed';
+export async function openBatteryOptimizationSettingsAsync(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    const native = nativeModule();
+    if (native?.openBatteryOptimizationSettings) {
+      await native.openBatteryOptimizationSettings();
+      return;
+    }
+  } catch (e) {
+    logger.warn('[GUIDED_BATTERY] openBatteryOptimizationSettings failed — falling back', e);
   }
+  await openAppSettingsFallback();
+}
 
-  const snoozed = await isSnoozed();
-  if (!shouldPromptExactAlarm({ platform: Platform.OS, allowed, snoozed })) {
-    return 'skipped';
+export async function readExactAlarmSnooze(): Promise<ExactAlarmSnooze | null> {
+  try {
+    if ((await AsyncStorage.getItem(LEGACY_SNOOZE_KEY)) != null) {
+      await AsyncStorage.removeItem(LEGACY_SNOOZE_KEY);
+    }
+    const raw = await AsyncStorage.getItem(SNOOZE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ExactAlarmSnooze>;
+    if (typeof parsed?.untilMs !== 'number') return null;
+    const allowedAtSnooze =
+      typeof parsed.allowedAtSnooze === 'boolean' ? parsed.allowedAtSnooze : null;
+    return { untilMs: parsed.untilMs, allowedAtSnooze };
+  } catch (e) {
+    if (__DEV__) logger.debug('[GUIDED_EXACT_ALARM] read snooze failed', e);
+    return null;
   }
+}
 
-  return await new Promise<'prompted'>((resolve) => {
-    Alert.alert(
-      'Alarms & reminders',
-      'For rest-end alerts while the phone is locked, enable Alarms & reminders for Reclaim. Guided training still works without it — timing while a session is open stays on.',
-      [
-        {
-          text: 'Not now',
-          style: 'cancel',
-          onPress: () => {
-            void setSnoozed(true).finally(() => resolve('prompted'));
-          },
-        },
-        {
-          text: 'Open settings',
-          onPress: () => {
-            void openExactAlarmSettingsAsync().finally(() => resolve('prompted'));
-          },
-        },
-      ],
-      { cancelable: true, onDismiss: () => resolve('prompted') },
-    );
-  });
+export async function snoozeExactAlarmPrompt(
+  durationMs: number,
+  allowedAtSnooze: boolean | null,
+  nowMs: number = Date.now(),
+): Promise<void> {
+  try {
+    const value: ExactAlarmSnooze = { untilMs: nowMs + durationMs, allowedAtSnooze };
+    await AsyncStorage.setItem(SNOOZE_KEY, JSON.stringify(value));
+  } catch (e) {
+    if (__DEV__) logger.debug('[GUIDED_EXACT_ALARM] write snooze failed', e);
+  }
+}
+
+export async function clearExactAlarmSnooze(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(SNOOZE_KEY);
+  } catch (e) {
+    if (__DEV__) logger.debug('[GUIDED_EXACT_ALARM] clear snooze failed', e);
+  }
 }

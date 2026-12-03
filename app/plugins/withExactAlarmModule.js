@@ -3,8 +3,11 @@ const path = require('path');
 const { withDangerousMod, withMainApplication } = require('@expo/config-plugins');
 
 /**
- * Native ExactAlarmModule — canScheduleExactAlarms() + ACTION_REQUEST_SCHEDULE_EXACT_ALARM.
- * Used by guided-session soft UX (U4). Does not change notification scheduling authority.
+ * Native ExactAlarmModule — canScheduleExactAlarms() + ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+ * and (N-0075) isIgnoringBatteryOptimizations() + ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS.
+ * Used by the guided-session preflight (soft warnings). Does not change notification
+ * scheduling authority. REQUEST_IGNORE_BATTERY_OPTIMIZATIONS is deliberately NOT declared:
+ * the settings list needs no permission, and the user chooses Reclaim there.
  */
 
 const MODULE_KT = (pkg) => `package ${pkg}
@@ -14,6 +17,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -58,6 +62,42 @@ class ExactAlarmModule(reactContext: ReactApplicationContext) :
       promise.resolve(true)
     } catch (e: Exception) {
       promise.reject("EXACT_ALARM_SETTINGS", e.message, e)
+    }
+  }
+
+  @ReactMethod
+  fun isIgnoringBatteryOptimizations(promise: Promise) {
+    try {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+        promise.resolve(true)
+        return
+      }
+      val ctx = reactApplicationContext
+      val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+      promise.resolve(pm.isIgnoringBatteryOptimizations(ctx.packageName))
+    } catch (e: Exception) {
+      promise.reject("BATTERY_OPT_CHECK", e.message, e)
+    }
+  }
+
+  @ReactMethod
+  fun openBatteryOptimizationSettings(promise: Promise) {
+    try {
+      val ctx = reactApplicationContext
+      val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+      } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+          data = Uri.parse("package:\${ctx.packageName}")
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+      }
+      ctx.startActivity(intent)
+      promise.resolve(true)
+    } catch (e: Exception) {
+      promise.reject("BATTERY_OPT_SETTINGS", e.message, e)
     }
   }
 }

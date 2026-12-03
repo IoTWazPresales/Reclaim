@@ -37,27 +37,18 @@ registerSessionForegroundHandler('guided', async (data) => {
   });
 });
 
-async function ensureActivityRecognition(): Promise<boolean> {
+/**
+ * Check only. The guided preflight (guidedPreflight.ts) asks for ACTIVITY_RECOGNITION
+ * before the prep countdown; starting the service never opens a permission dialog
+ * (N-0075 A5: a dialog here could appear mid-countdown or from a headless start).
+ */
+async function hasActivityRecognition(): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
   if (typeof Platform.Version === 'number' && Platform.Version < 29) return true;
   try {
-    const granted = await PermissionsAndroid.check(
-      PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION,
-    );
-    if (granted) return true;
-    const result = await PermissionsAndroid.request(
-      PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION,
-      {
-        title: 'Physical activity',
-        message:
-          'Reclaim needs activity recognition while a guided session is open so training updates can run with the screen off.',
-        buttonPositive: 'Allow',
-        buttonNegative: 'Deny',
-      },
-    );
-    return result === PermissionsAndroid.RESULTS.GRANTED;
+    return await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION);
   } catch (e) {
-    logger.warn('[GUIDED_FGS] ACTIVITY_RECOGNITION request failed', e);
+    logger.warn('[GUIDED_FGS] ACTIVITY_RECOGNITION check failed', e);
     return false;
   }
 }
@@ -90,7 +81,7 @@ export async function startGuidedSessionFgs(
     return false;
   }
 
-  const recognitionOk = await ensureActivityRecognition();
+  const recognitionOk = await hasActivityRecognition();
   if (!recognitionOk) {
     logger.warn('[GUIDED_FGS] ACTIVITY_RECOGNITION denied — refusing FGS start', { sessionId });
     return false;

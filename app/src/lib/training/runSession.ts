@@ -26,6 +26,9 @@ export async function beginRunSession(trainingSessionId: string): Promise<void> 
     issuedAt: new Date().toISOString(),
   });
   await reconcileNotifications();
+  // The service only checks the permission now (N-0075); a run is started from the app, so ask here.
+  const { requestActivityRecognition } = await import('@/lib/training/guidedPreflight');
+  await requestActivityRecognition();
   await startGuidedSessionFgs(trainingSessionId, { needsLocation: locationOk });
 }
 

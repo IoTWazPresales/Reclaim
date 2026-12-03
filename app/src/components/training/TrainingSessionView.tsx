@@ -14,6 +14,7 @@ import {
   type TrainingSessionItemRow,
   type TrainingSetLogRow,
   updateSessionCursorState,
+  updateTrainingSession,
 } from '@/lib/api';
 import {
   updateTrainingSessionItem,
@@ -53,6 +54,18 @@ import { applySetCompletion, applySetSkip } from '@/lib/training/applySetComplet
 import { applySetEdit } from '@/lib/training/applySetEdit';
 import { finalizeTrainingSessionAndCleanup } from '@/lib/training/finalizeTrainingSession';
 import { isSessionWorkComplete } from '@/lib/training/closeTrainingSession';
+import { finishWithRemainingMessage, unloggedPlannedSetCount } from '@/lib/training/sessionFinishCopy';
+import {
+  GUIDED_PREFLIGHT_FIX_LABELS,
+  GUIDED_PREFLIGHT_LABELS,
+  blockingChecks,
+  guidedPreflightTrace,
+  hasBlockingCheck,
+  newBlockingIds,
+  runGuidedPreflight,
+  runGuidedPreflightFix,
+  type GuidedPreflightResult,
+} from '@/lib/training/guidedPreflight';
 import { buildNotificationWorkChain } from '@/lib/training/trainingNotificationWorkPlan';
 import {
   rescheduleGuidedTrainingPendingSetNotification,
@@ -609,6 +622,52 @@ function TrainingSessionView({
     });
     return () => sub.remove();
   }, [isEnded, sessionId]);
+
+  // N-0075 A4: re-run the guided preflight when a guided session is resumed (mount) and
+  // whenever the app returns to the foreground during one. A block that was not there at
+  // start shows a banner with Fix; the session itself is never switched to normal.
+  const [preflightBanner, setPreflightBanner] = useState<GuidedPreflightResult | null>(null);
+  const lastPreflightRef = useRef<GuidedPreflightResult | null>(null);
+  const recheckGuidedPreflight = useCallback(async () => {
+    try {
+      const next = await runGuidedPreflight();
+      const stored = (session as { decision_trace?: { guidedPreflight?: GuidedPreflightResult } | null })
+        .decision_trace?.guidedPreflight;
+      const previous = lastPreflightRef.current ?? (Array.isArray(stored?.checks) ? stored : null);
+      const added = newBlockingIds(previous, next);
+      lastPreflightRef.current = next;
+      setPreflightBanner(hasBlockingCheck(next) ? next : null);
+      if (added.length > 0) {
+        logger.warn('[GUIDED_PREFLIGHT] new block during guided session', { sessionId, added });
+        const trace = (session as { decision_trace?: Record<string, unknown> | null }).decision_trace ?? {};
+        const existing = (trace.guidedPreflight as Record<string, unknown> | undefined) ?? {};
+        updateTrainingSession(sessionId, {
+          decisionTrace: {
+            ...trace,
+            guidedPreflight: { ...existing, latestRecheck: guidedPreflightTrace(next, 'guided') },
+          },
+        }).catch((e) => {
+          if (__DEV__) logger.debug('[GUIDED_PREFLIGHT] persist recheck failed', e);
+        });
+      }
+    } catch (e) {
+      logger.warn('[GUIDED_PREFLIGHT] recheck failed', e);
+    }
+  }, [session, sessionId]);
+  const recheckGuidedPreflightRef = useRef(recheckGuidedPreflight);
+  recheckGuidedPreflightRef.current = recheckGuidedPreflight;
+
+  useEffect(() => {
+    if (!shouldForceGuidedNotifications || isEnded) {
+      setPreflightBanner(null);
+      return;
+    }
+    void recheckGuidedPreflightRef.current();
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void recheckGuidedPreflightRef.current();
+    });
+    return () => sub.remove();
+  }, [shouldForceGuidedNotifications, isEnded, sessionId]);
 
   // Check network status and queue size
   useEffect(() => {
@@ -1693,6 +1752,53 @@ function TrainingSessionView({
           paddingBottom: sessionScrollBottom,
         }}
       >
+        {preflightBanner && !isEnded ? (
+          <Card
+            mode="outlined"
+            style={{
+              marginBottom: appTheme.spacing.md,
+              borderColor: theme.colors.error,
+              backgroundColor: theme.colors.errorContainer,
+            }}
+            accessibilityLabel="Guided setup problem"
+          >
+            <Card.Content>
+              <Text variant="titleSmall" style={{ fontWeight: '700', color: theme.colors.onErrorContainer }}>
+                Guided prompts may not reach your phone or watch
+              </Text>
+              {blockingChecks(preflightBanner).map((check) => (
+                <View key={check.id} style={{ marginTop: appTheme.spacing.xs }}>
+                  <Text variant="bodySmall" style={{ color: theme.colors.onErrorContainer }}>
+                    {`${GUIDED_PREFLIGHT_LABELS[check.id]}: ${check.message}`}
+                  </Text>
+                  {check.fix ? (
+                    <Button
+                      mode="text"
+                      compact
+                      onPress={() => {
+                        void runGuidedPreflightFix(check.fix!).then(() => recheckGuidedPreflightRef.current());
+                      }}
+                      accessibilityLabel={`Fix ${GUIDED_PREFLIGHT_LABELS[check.id]}`}
+                      style={{ alignSelf: 'flex-start' }}
+                    >
+                      {`Fix: ${GUIDED_PREFLIGHT_FIX_LABELS[check.fix]}`}
+                    </Button>
+                  ) : null}
+                </View>
+              ))}
+              <Button
+                mode="text"
+                compact
+                onPress={() => setPreflightBanner(null)}
+                textColor={theme.colors.onErrorContainer}
+                style={{ alignSelf: 'flex-end' }}
+              >
+                Dismiss
+              </Button>
+            </Card.Content>
+          </Card>
+        ) : null}
+
         {/* Session header: live next-set pill is the header (no truncated title) */}
         <View style={{ marginBottom: appTheme.spacing.md }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -2224,47 +2330,48 @@ function TrainingSessionView({
           </>
         ) : (
           <>
-            {/* Incomplete work — Minimize only (session persists); Finish is confirm-gated */}
+            {/* N-0075 A1: work remaining — Finish workout is primary (confirm states unlogged sets);
+                Minimize keeps the session open; Cancel & delete sits apart behind its own confirm. */}
             <Button
               mode="contained"
-              onPress={onCancel}
+              onPress={() => setShowFinishConfirm(true)}
               buttonColor={theme.colors.primary}
               textColor={theme.colors.onPrimary}
               style={[{ minWidth: 0, alignSelf: 'stretch' }, primaryCapsule.style]}
               contentStyle={[primaryCapsule.contentStyle, { minHeight: 48 }]}
               labelStyle={[primaryCapsule.labelStyle, { color: theme.colors.onPrimary }]}
-              accessibilityLabel="Minimize session"
+              disabled={isFinalizing}
+              accessibilityLabel="Finish workout"
             >
-              Minimize
+              {isFinalizing ? 'Finishing…' : 'Finish workout'}
             </Button>
-            <View
-              style={{
-                marginTop: appTheme.spacing.md,
-                paddingTop: appTheme.spacing.sm,
-                borderTopWidth: 1,
-                borderTopColor: theme.colors.outlineVariant,
-                alignItems: 'stretch',
-              }}
-            >
+            <View style={{ alignItems: 'center', marginTop: appTheme.spacing.xs }}>
               <Button
-                mode="outlined"
-                onPress={() => setShowFinishConfirm(true)}
-                style={[{ minWidth: 0, alignSelf: 'stretch' }, tertiaryCapsule.style]}
-                contentStyle={[tertiaryCapsule.contentStyle, { minHeight: 44 }]}
-                labelStyle={tertiaryCapsule.labelStyle}
-                disabled={isFinalizing}
-                accessibilityLabel="Finish session"
+                mode="text"
+                compact
+                onPress={onCancel}
+                textColor={theme.colors.onSurfaceVariant}
+                accessibilityLabel="Minimize and keep session open"
               >
-                {isFinalizing ? 'Finishing…' : 'Finish session'}
+                Minimize — keep session open
               </Button>
             </View>
-            <View style={{ alignItems: 'center', marginTop: 6 }}>
+            <View
+              style={{
+                marginTop: appTheme.spacing.lg,
+                paddingTop: appTheme.spacing.xs,
+                borderTopWidth: 1,
+                borderTopColor: theme.colors.outlineVariant,
+                alignItems: 'flex-end',
+              }}
+            >
               <Button
                 mode="text"
                 compact
                 onPress={handleCancelSession}
                 textColor={theme.colors.error}
                 labelStyle={{ fontSize: 12, letterSpacing: 0 }}
+                accessibilityLabel="Cancel and delete session"
               >
                 Cancel & delete session
               </Button>
@@ -2389,22 +2496,23 @@ function TrainingSessionView({
             backgroundColor: theme.colors.elevation.level3,
           }}
         >
-          <Dialog.Title>Finish session?</Dialog.Title>
+          <Dialog.Title>Finish workout?</Dialog.Title>
           <Dialog.Content>
             <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-              Remaining sets will not be logged.
+              {finishWithRemainingMessage(unloggedPlannedSetCount(itemsWithOverrides))}
             </Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setShowFinishConfirm(false)}>Cancel</Button>
+            <Button onPress={() => setShowFinishConfirm(false)}>Keep training</Button>
             <Button
               onPress={() => {
                 setShowFinishConfirm(false);
                 void handleComplete();
               }}
               textColor={theme.colors.primary}
+              disabled={isFinalizing}
             >
-              Confirm
+              Finish workout
             </Button>
           </Dialog.Actions>
         </Dialog>

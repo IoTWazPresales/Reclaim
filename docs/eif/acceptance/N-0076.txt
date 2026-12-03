@@ -1,0 +1,7 @@
+B1 mixed-load or heavier-than-prescribed sessions become capacity evidence (heaviest load meeting target reps, hardest such set, RIR-aware e1RM, no-RPE above prescription = named 0 RIR constant), next load = RPE-8 working weight at next target reps floored to the equipment step, never above the heaviest load lifted for >= target reps, outliers beyond a named ratio ignored and flagged in decisionTrace, upward only, and counted as qualified for governingLoadEvidence / baselineGoverns and benchmark/follower derivation; they do not count toward hold streaks, deload or stagnation.
+B2 all planned sets completed at one load different from the prescription make that load the prescription basis for all external-load modes.
+B3 load confirmation clears from the most recent session's most common logged load (tie -> lower) even when incomplete or mixed.
+B4 per-user dumbbell increment and smallest plate step stored with existing user settings, read by getExerciseIncrementKg, defaults equal current values.
+B5 exact-prescription sessions keep current double progression; v1-v5 historical replay fixtures byte-identical.
+Every new number is a named constant in one policy block with provenance citing ROUTINE_AUDIT.md; operator fixtures are tests only with expected vs actual reported.
+Gates: typecheck 0, full sequential suite, audit:training-dual-paths pass; commit + push; EAS preview APK from the B commit.

@@ -219,3 +219,52 @@ describe('SessionPreviewModal programme review', () => {
     expect(() => assertStartableProgramme(plan)).toThrow();
   });
 });
+
+describe('SessionPreviewModal guided preflight (N-0075 A4)', () => {
+  const allOk = {
+    checkedAt: '2026-12-03T09:00:00.000Z',
+    checks: (['notification_permission', 'training_channel', 'wear_channel', 'training_categories', 'activity_recognition', 'exact_alarms', 'battery_optimisation'] as const)
+      .map((id) => ({ id, status: 'ok' as const, message: 'fine' })),
+  };
+  function renderGuided(preflight: typeof allOk | null, extra: Record<string, unknown> = {}) {
+    return renderToStaticMarkup(<SessionPreviewModal visible plan={fixture([])} sessionMode="guided" onSessionModeChange={vi.fn()}
+      onCancel={vi.fn()} onConfirm={confirm} guidedPreflight={preflight as any} onPreflightFix={vi.fn()}
+      onSnoozeExactAlarm={vi.fn()} onStartInNormal={vi.fn()} {...extra} />);
+  }
+  const startButton = () => controls.buttons.find((b) => b.children === 'Start session');
+
+  it('all ok: checklist says ready and Start is enabled; no Start in Normal', () => {
+    const html = renderGuided(allOk);
+    expect(html).toContain('Guided setup ready.');
+    expect(html).not.toContain('Start in Normal');
+    expect(startButton()?.disabled).toBe(false);
+  });
+
+  it('a block shows Fix per item, disables guided Start and offers an explicit Start in Normal', () => {
+    const blocked = { ...allOk, checks: allOk.checks.map((c) =>
+      c.id === 'activity_recognition' ? { ...c, status: 'block' as const, message: 'Need activity.', fix: 'request_activity_recognition' }
+        : c.id === 'battery_optimisation' ? { ...c, status: 'warn' as const, message: 'Battery.', fix: 'open_battery_optimisation_settings' } : c) };
+    const html = renderGuided(blocked as any);
+    expect(html).toContain('Physical activity');
+    expect(html).toContain('Fix: Allow');
+    expect(html).toContain('Battery optimisation');
+    expect(html).toContain('Fix: Open settings');
+    expect(html).toContain('Start in Normal');
+    expect(startButton()?.disabled).toBe(true);
+  });
+
+  it('a snoozed exact-alarm warning is a muted line, not an item; Normal mode shows no checklist', () => {
+    const snoozed = { ...allOk, checks: allOk.checks.map((c) => c.id === 'exact_alarms'
+      ? { ...c, status: 'warn' as const, message: 'Late.', fix: 'open_exact_alarm_settings', snoozedUntil: '2026-12-10T09:00:00.000Z' } : c) };
+    const html = renderGuided(snoozed as any);
+    expect(html).toContain('reminder paused until');
+    expect(html).not.toContain('Not now');
+    const normal = render(fixture([]));
+    expect(normal).not.toContain('Guided setup');
+  });
+
+  it('Start is disabled while a start is in flight', () => {
+    renderGuided(allOk, { startDisabled: true });
+    expect(startButton()?.disabled).toBe(true);
+  });
+});

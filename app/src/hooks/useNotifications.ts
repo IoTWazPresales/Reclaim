@@ -44,6 +44,7 @@ import {
 } from '@/lib/notifications/guidedDuplicateDismiss';
 import { invalidateQueriesAfterMedDoseReplay } from '@/lib/sync/postReplayQueryInvalidation';
 import type { GuidedTraceDelivery } from '@/lib/training/guidedTransitionTrace';
+import { registerTrainingNotificationCategories } from '@/lib/notifications/trainingNotificationCategories';
 import {
   ensureNotificationPermission,
   hasNotificationPermission,
@@ -604,34 +605,9 @@ export function useNotifications() {
           options: { opensAppToForeground: false }
         },
       ]);
-      // Training set actions: Done logs set, Skip advances without logging, Edit opens app
-      await Notifications.setNotificationCategoryAsync('TRAINING_SET', [
-        {
-          identifier: 'SET_DONE',
-          buttonTitle: 'Done',
-          // Background like meds Taken: Wear/lock Done should not force unlock.
-          // Handler runs via TaskManager + AppState drain; durable rest applies when UI mounts.
-          options: { opensAppToForeground: false },
-        },
-        {
-          identifier: 'SKIP_SET',
-          buttonTitle: 'Skip',
-          options: { opensAppToForeground: false },
-        },
-        {
-          identifier: 'EDIT_SET',
-          buttonTitle: 'Edit',
-          options: { opensAppToForeground: true },
-        },
-      ]);
-      // Rest notifications: "Next set" skips the rest timer and starts the set immediately.
-      await Notifications.setNotificationCategoryAsync('TRAINING_REST', [
-        {
-          identifier: 'NEXT_SET',
-          buttonTitle: 'Next set',
-          options: { opensAppToForeground: false },
-        },
-      ]);
+      // TRAINING_SET (Done / Skip / Edit) and TRAINING_REST (Next set): one shared
+      // definition, also used by the guided preflight when Android has lost them.
+      await registerTrainingNotificationCategories();
 
       // Mindfulness nudge: Start begins FGS session without unlock; Snooze reschedules
       await Notifications.setNotificationCategoryAsync('MINDFULNESS_REMINDER', [

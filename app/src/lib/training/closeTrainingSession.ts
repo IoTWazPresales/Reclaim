@@ -43,6 +43,12 @@ export type CloseTrainingSessionInput = {
   flushWriteBuffer?: boolean;
   /** A run writes a running ExerciseSession and the stored route. Strength stays the default. */
   run?: boolean;
+  /**
+   * When the session actually ended (ISO). Default: now. Abandoned-session auto-close
+   * passes the last logged activity so ended_at, durationMinutes and the Health Connect
+   * window describe the workout, not the moment the app noticed it was left open.
+   */
+  endedAt?: string;
 };
 
 export type CloseTrainingSessionResult = {
@@ -218,12 +224,33 @@ export async function enrichClosedSessionInBackground(args: {
 }
 
 /**
+ * Close timestamp: the caller's endedAt when it is a valid instant that is not in the
+ * future and not before started_at; otherwise now. Exported for unit tests.
+ */
+export function resolveCloseEndedAt(
+  requested: string | undefined,
+  startedAt: string | null,
+  nowMs: number = Date.now(),
+): string {
+  if (typeof requested === 'string' && requested.length > 0) {
+    const ms = new Date(requested).getTime();
+    const startedMs = startedAt ? new Date(startedAt).getTime() : Number.NaN;
+    const notBeforeStart = !Number.isFinite(startedMs) || ms >= startedMs;
+    if (Number.isFinite(ms) && ms <= nowMs && notBeforeStart) {
+      return new Date(ms).toISOString();
+    }
+    logger.warn('[closeTrainingSession] ignoring invalid endedAt override', { requested, startedAt });
+  }
+  return new Date(nowMs).toISOString();
+}
+
+/**
  * Durable session close (Phase 1). Writes ended_at before any HC work.
  */
 export async function closeTrainingSession(
   input: CloseTrainingSessionInput,
 ): Promise<CloseTrainingSessionResult> {
-  const endedAt = new Date().toISOString();
+  const endedAt = resolveCloseEndedAt(input.endedAt, input.startedAt ?? null);
   // Mark pending before any network so auto-resume cannot resurrect on load failure.
   await markSessionPendingClose(input.sessionId, endedAt);
 

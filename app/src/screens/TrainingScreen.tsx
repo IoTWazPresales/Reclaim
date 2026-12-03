@@ -2,8 +2,7 @@ import { programDayInput, weeklyProgrammeSummary } from '@/lib/training/programm
 import { programmeWeekProposal } from '@/lib/training/programmeWeekProposal';
 // Training Screen - Main entry point for training module
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import { View, ScrollView, Alert, Linking } from 'react-native';
-import * as Notifications from 'expo-notifications';
+import { View, ScrollView, Alert, AppState } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import {
   Button,
@@ -13,6 +12,7 @@ import {
   ActivityIndicator,
   IconButton,
   Chip,
+  Snackbar,
 } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { InformationalCard, ActionCard } from '@/components/ui';
@@ -73,10 +73,26 @@ import { formatEstimatedDuration } from '@/components/training/uiFormat';
 import TrainingAnalyticsScreen from './training/TrainingAnalyticsScreen';
 import { getPrimaryIntentLabels } from '@/utils/trainingIntentLabels';
 import type { DrawerParamList } from '@/navigation/types';
-import { ensureReclaimChannels, reconcileNotifications } from '@/lib/notifications/NotificationScheduler';
-import { clearTrainingIntentsForSession } from '@/lib/notifications/trainingNotificationScheduler';
+import { reconcileNotifications } from '@/lib/notifications/NotificationScheduler';
+import {
+  clearTrainingIntentsForSession,
+  promoteGuidedStartPromptToNow,
+} from '@/lib/notifications/trainingNotificationScheduler';
 import { scheduleGuidedTrainingSessionStart } from '@/lib/training/scheduleGuidedTrainingAfterSetPersist';
-import { ensureExactAlarmPromptForGuided } from '@/lib/training/exactAlarmGate';
+import {
+  guidedPreflightTrace,
+  hasBlockingCheck,
+  runGuidedPreflight,
+  runGuidedPreflightFix,
+  snoozeExactAlarmWarning,
+  type GuidedPreflightFix,
+  type GuidedPreflightResult,
+} from '@/lib/training/guidedPreflight';
+import { enterSingleFlight, leaveSingleFlight } from '@/lib/training/startSingleFlight';
+import {
+  autoCloseAbandonedSessions,
+  formatAutoClosedMessage,
+} from '@/lib/training/abandonedSessionAutoClose';
 import { getUserSettings, type GuidedPrepSeconds } from '@/lib/userSettings';
 import { formatLocalDateYYYYMMDD } from '@/lib/training/dateUtils';
 import {
@@ -155,6 +171,16 @@ async function endInProgressSessionWithOptionalEnergySummary(session: {
   });
 }
 
+/**
+ * N-0075 A5: prep finished in the app — the first-set prompt fires now (same session slot,
+ * via the reconciler) instead of at the OS alarm time, which lags the countdown by the DB write.
+ */
+function promotePrepPrompt(sessionId: string): void {
+  promoteGuidedStartPromptToNow(sessionId)
+    .then((result) => logger.debug('[GUIDED_START] prep complete prompt', { sessionId, result }))
+    .catch((e) => logger.warn('[GUIDED_START] prep complete prompt promotion failed', e));
+}
+
 export default function TrainingScreen() {
   const tabScroll = useReclaimTabScreenScroll('standard');
   const theme = useTheme();
@@ -202,6 +228,20 @@ export default function TrainingScreen() {
   } | null>(null);
   /** Tracks whether the prep countdown has already completed (for mutation race) */
   const prepOnCompleteCalledRef = useRef(false);
+  /** N-0075 A3: taken on the first line of the Start handler, released when the start settles. */
+  const startInFlightRef = useRef(false);
+  const [startInFlight, setStartInFlight] = useState(false);
+  const releaseStartFlight = useCallback(() => {
+    leaveSingleFlight(startInFlightRef);
+    setStartInFlight(false);
+  }, []);
+  /** N-0075 A4: latest guided preflight shown in Session Preview. */
+  const [guidedPreflight, setGuidedPreflight] = useState<GuidedPreflightResult | null>(null);
+  const [preflightRunning, setPreflightRunning] = useState(false);
+  /** N-0075 A2: snackbar after abandoned sessions were auto-closed. */
+  const [autoClosedMessage, setAutoClosedMessage] = useState<string | null>(null);
+  /** Sessions whose auto-close failed this mount (no retry loop; the stale dialog still covers them). */
+  const autoCloseFailedRef = useRef<Set<string>>(new Set());
   const staleProgramInvalidatedRef = useRef<string | null>(null);
 
   // Bucket 5: Post-setup reconcile state to prevent CTA flash
@@ -394,9 +434,31 @@ export default function TrainingScreen() {
           if (__DEV__) logger.debug('[TrainingScreen] hasPendingClose', e);
         }
       }
+      // N-0075 A2: close sessions abandoned before today, before auto-resume can open them.
+      const exclude = new Set<string>(autoCloseFailedRef.current);
+      if (activeSessionIdRef.current) exclude.add(activeSessionIdRef.current);
+      const openRows = sessions.filter((s: any) => openIds.includes(String(s?.id)));
+      let closed: Awaited<ReturnType<typeof autoCloseAbandonedSessions>>['closed'] = [];
+      try {
+        const outcome = await autoCloseAbandonedSessions(openRows, {
+          pendingCloseIds: next,
+          excludeSessionIds: exclude,
+        });
+        closed = outcome.closed;
+        for (const id of outcome.failedSessionIds) autoCloseFailedRef.current.add(id);
+      } catch (e) {
+        logger.warn('[TrainingScreen] abandoned-session auto-close failed', e);
+      }
+      for (const c of closed) next.add(c.sessionId);
       if (!cancelled) {
         setPendingCloseIds(next);
         setPendingCloseReady(true);
+      }
+      if (closed.length > 0) {
+        setAutoClosedMessage(closed.map((c) => formatAutoClosedMessage(c)).join('\n'));
+        qc.invalidateQueries({ queryKey: ['training:sessions'] });
+        qc.invalidateQueries({ queryKey: ['training:frozenWeek'] });
+        qc.invalidateQueries({ queryKey: ['training:sessions:analytics'] });
       }
     })().catch(() => {
       if (!cancelled) setPendingCloseReady(true);
@@ -404,7 +466,7 @@ export default function TrainingScreen() {
     return () => {
       cancelled = true;
     };
-  }, [sessionsQ.data]);
+  }, [sessionsQ.data, qc]);
 
   const inProgressSession = useMemo(() => {
     if (!sessionsQ.data || !pendingCloseReady) return null;
@@ -586,6 +648,7 @@ export default function TrainingScreen() {
       notificationMode,
       prepSessionId,
       prepSeconds,
+      guidedPreflight: guidedPreflightRecord,
     }: {
       plan: SessionPlan;
       programDay: any;
@@ -594,6 +657,8 @@ export default function TrainingScreen() {
       prepSessionId?: string;
       /** Prep countdown duration — first-set notification scheduled after DB write */
       prepSeconds?: number;
+      /** N-0075 A4: decision_trace.guidedPreflight (guided starts and explicit Normal fallbacks). */
+      guidedPreflight?: Record<string, unknown>;
     }) => {
       assertStartableProgramme(plan);
       const sessionId = prepSessionId ?? `training_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
@@ -622,6 +687,7 @@ export default function TrainingScreen() {
       await updateTrainingSession(sessionId, {
         decisionTrace: {
           notificationMode,
+          ...(guidedPreflightRecord ? { guidedPreflight: guidedPreflightRecord } : {}),
           planningProfile: {
             goals: plan.goals, equipment_access: plan.constraints.availableEquipment,
             constraints: { injuries: plan.constraints.injuries, forbiddenMovements: plan.constraints.forbiddenMovements, preferences: plan.constraints.preferences },
@@ -671,6 +737,7 @@ export default function TrainingScreen() {
         // Prep-mode: session was created during the countdown.
         // If the countdown already completed, activate now; otherwise onComplete handles it.
         if (prepOnCompleteCalledRef.current) {
+          promotePrepPrompt(data.sessionId);
           setActiveSessionId(data.sessionId);
           setShowGuidedPrep(false);
           setGuidedPrepPayload(null);
@@ -711,10 +778,17 @@ export default function TrainingScreen() {
           { text: 'OK', style: 'cancel', onPress: () => { setShowPreview(false); setPendingPlan(null); } },
           {
             text: 'Try again',
-            onPress: () => variables && startSessionMutation.mutate(variables),
+            onPress: () => {
+              if (!variables || !enterSingleFlight(startInFlightRef)) return;
+              setStartInFlight(true);
+              startSessionMutation.mutate(variables);
+            },
           },
         ]
       );
+    },
+    onSettled: () => {
+      releaseStartFlight();
     },
   });
 
@@ -798,65 +872,54 @@ export default function TrainingScreen() {
     [buildPlanForProgramDay, inProgressSession, qc, session?.user?.id],
   );
 
-  const ensureGuidedNotificationPermission = useCallback(async (): Promise<'guided' | 'normal' | null> => {
+  /** N-0075 A4: run (or re-run) the guided preflight shown in Session Preview. */
+  const refreshGuidedPreflight = useCallback(async (): Promise<GuidedPreflightResult | null> => {
+    setPreflightRunning(true);
     try {
-      const hasPermission = (perm: Notifications.NotificationPermissionsStatus) =>
-        perm.granted ||
-        perm.ios?.status === Notifications.IosAuthorizationStatus.AUTHORIZED ||
-        perm.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
-
-      const current = await Notifications.getPermissionsAsync();
-      let granted = hasPermission(current);
-      if (!granted) {
-        const requested = await Notifications.requestPermissionsAsync();
-        granted = hasPermission(requested);
-      }
-
-      if (granted) {
-        await ensureReclaimChannels();
-        // Categories (TRAINING_SET with SKIP_SET, TRAINING_REST) are registered by
-        // useNotifications on app start — do not re-register here as it would overwrite
-        // and drop the SKIP_SET action from TRAINING_SET.
-        const categories = await Notifications.getNotificationCategoriesAsync();
-        const hasSetCategory = categories.some((cat) => cat.identifier === 'TRAINING_SET');
-        const hasRestCategory = categories.some((cat) => cat.identifier === 'TRAINING_REST');
-        if (!hasSetCategory || !hasRestCategory) {
-          logger.warn('Guided precheck failed: training categories missing after setup', {
-            hasSetCategory,
-            hasRestCategory,
-          });
-          return 'normal';
-        }
-        // Soft exact-alarm UX (U4) — never blocks guided; FGS remains primary delivery.
-        await ensureExactAlarmPromptForGuided();
-        return 'guided';
-      }
+      const result = await runGuidedPreflight();
+      setGuidedPreflight(result);
+      return result;
     } catch (error) {
-      logger.warn('Failed to verify notifications for guided mode', error);
+      logger.warn('[GUIDED_PREFLIGHT] run failed', error);
+      return null;
+    } finally {
+      setPreflightRunning(false);
     }
-
-    return await new Promise<'guided' | 'normal' | null>((resolve) => {
-      Alert.alert(
-        'Guided mode needs notifications',
-        'Guided sessions require notification permission so rest/set actions can be sent to your phone and watch.',
-        [
-          { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
-          {
-            text: 'Open Settings',
-            onPress: () => {
-              Linking.openSettings().catch((e) => {
-                if (__DEV__) logger.debug('[TrainingScreen] openSettings', e);
-              });
-              resolve(null);
-            },
-          },
-          { text: 'Start in normal mode', onPress: () => resolve('normal') },
-        ],
-      );
-    });
   }, []);
 
-  const handleConfirmSession = useCallback(async () => {
+  // Guided selected in Session Preview → show the checklist; re-check when the user comes back from settings.
+  useEffect(() => {
+    if (!showPreview || sessionMode !== 'guided') return;
+    void refreshGuidedPreflight();
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void refreshGuidedPreflight();
+    });
+    return () => sub.remove();
+  }, [showPreview, sessionMode, refreshGuidedPreflight]);
+
+  const handlePreflightFix = useCallback(
+    async (fix: GuidedPreflightFix) => {
+      await runGuidedPreflightFix(fix);
+      await refreshGuidedPreflight();
+    },
+    [refreshGuidedPreflight],
+  );
+
+  const handleSnoozeExactAlarm = useCallback(async () => {
+    await snoozeExactAlarmWarning();
+    await refreshGuidedPreflight();
+  }, [refreshGuidedPreflight]);
+
+  /**
+   * Start from Session Preview. `startInNormal` is the explicit "Start in Normal" choice
+   * shown when guided preflight has a block — guided is never downgraded silently.
+   */
+  const handleConfirmSession = useCallback(async (options?: { startInNormal?: boolean }) => {
+    // N-0075 A3: latch before any await; a second tap is ignored until this start settles.
+    if (!enterSingleFlight(startInFlightRef)) return;
+    setStartInFlight(true);
+    let handedToMutation = false;
+    try {
     if (!pendingPlan || !selectedProgramDay) return;
     try { assertStartableProgramme(pendingPlan); } catch (error) {
       Alert.alert('Programme needs review', error instanceof Error ? error.message : 'Review training setup before starting.');
@@ -913,12 +976,22 @@ export default function TrainingScreen() {
     }
 
     let modeToStart: 'normal' | 'guided' = sessionMode;
+    let preflightRecord: Record<string, unknown> | undefined;
     if (sessionMode === 'guided') {
-      const resolvedMode = await ensureGuidedNotificationPermission();
-      if (resolvedMode === null) return;
-      modeToStart = resolvedMode;
-      if (resolvedMode === 'normal') {
-        setSessionMode('normal');
+      // Fresh result at the moment of Start (the checklist may be minutes old).
+      const preflight = await runGuidedPreflight();
+      setGuidedPreflight(preflight);
+      if (options?.startInNormal === true) {
+        modeToStart = 'normal';
+        preflightRecord = guidedPreflightTrace(preflight, 'normal_chosen_by_user');
+      } else if (hasBlockingCheck(preflight)) {
+        // Session Preview now lists the blocks with Fix and "Start in Normal".
+        logger.debug('[GUIDED_START] blocked by preflight', {
+          blocks: preflight.checks.filter((c) => c.status === 'block').map((c) => c.id),
+        });
+        return;
+      } else {
+        preflightRecord = guidedPreflightTrace(preflight, 'guided');
       }
     }
 
@@ -944,7 +1017,9 @@ export default function TrainingScreen() {
         notificationMode: modeToStart,
         prepSessionId,
         prepSeconds,
+        guidedPreflight: preflightRecord,
       });
+      handedToMutation = true;
       return;
     }
 
@@ -952,14 +1027,20 @@ export default function TrainingScreen() {
       plan: pendingPlan,
       programDay: selectedProgramDay,
       notificationMode: modeToStart,
+      guidedPreflight: preflightRecord,
     });
+    handedToMutation = true;
+    } finally {
+      // Mutation onSettled releases a handed-off start; every other exit releases here.
+      if (!handedToMutation) releaseStartFlight();
+    }
   }, [
     pendingPlan,
     selectedProgramDay,
     startSessionMutation,
     inProgressSession,
     sessionMode,
-    ensureGuidedNotificationPermission,
+    releaseStartFlight,
     session?.user?.id,
   ]);
 
@@ -1671,7 +1752,13 @@ export default function TrainingScreen() {
         sessionMode={sessionMode}
         onSessionModeChange={setSessionMode}
         weeklySetsLine={weekSessionVolume.weeklySetsLine}
-        onConfirm={handleConfirmSession}
+        onConfirm={() => void handleConfirmSession()}
+        onStartInNormal={() => void handleConfirmSession({ startInNormal: true })}
+        startDisabled={startInFlight || startSessionMutation.isPending}
+        guidedPreflight={sessionMode === 'guided' ? guidedPreflight : null}
+        preflightRunning={preflightRunning}
+        onPreflightFix={(fix) => void handlePreflightFix(fix)}
+        onSnoozeExactAlarm={() => void handleSnoozeExactAlarm()}
         onCancel={() => {
           setShowPreview(false);
           setPendingPlan(null);
@@ -1689,6 +1776,7 @@ export default function TrainingScreen() {
             // If the DB write already finished, activate now; otherwise mark the flag
             // so onSuccess activates as soon as the mutation resolves.
             if (!startSessionMutation.isPending) {
+              promotePrepPrompt(prepId);
               setActiveSessionId(prepId);
               setShowGuidedPrep(false);
               setGuidedPrepPayload(null);
@@ -1714,6 +1802,13 @@ export default function TrainingScreen() {
           setSelectedProgramDay(null);
         }}
       />
+      <Snackbar
+        visible={autoClosedMessage != null}
+        onDismiss={() => setAutoClosedMessage(null)}
+        action={{ label: 'OK', onPress: () => setAutoClosedMessage(null) }}
+      >
+        {autoClosedMessage ?? ''}
+      </Snackbar>
     </View>
   );
 }
