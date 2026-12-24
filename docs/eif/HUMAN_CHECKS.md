@@ -939,3 +939,23 @@ No device interaction or live-data reads were allowed in this task: UNABLE_TO_VE
 2. **Wednesday bench follower.** Wednesday's Session Preview: bench reads 4 × 8 @ 95 kg with "Weight follows your Monday Barbell Bench Press sets."
 3. **Load confirmation not asked again.** Any exercise you logged a load for while it said "weight confirmation required" (e.g. cable crunch 30 kg, calf raises 105 kg) shows that load, with no confirmation prompt.
 4. **Equipment steps.** Settings → Training: "Dumbbell step" chips (0.5 / 1 / 2 / 2.5 kg, 1 selected) and "Smallest barbell jump" chips (0.5 / 1 / 1.25 / 2.5 / 5 kg, 2.5 selected). Choosing 2 kg dumbbells then opening a new Session Preview rounds dumbbell loads to 2 kg steps; a session already started keeps its loads. Restore the defaults afterwards if you do not want the change.
+
+## N-0083 Data repair, gates and EAS preview build
+
+# Phone checks: training fixes 1.0.6 (N-0077 to N-0083)
+
+Install the preview build named in the evidence file, then:
+
+1. About shows `v1.0.6` and the short commit of the build.
+2. Open Training. The 21 and 22 December sessions close by themselves. The next heavy bench day asks 107.5 kg.
+3. In a session, press Done. The rest starts at once.
+4. Lock the phone and rest three times. The watch buzzes each time.
+5. Leave a session with sets undone for more than 90 minutes. It is closed when you next look.
+6. Airplane mode, force-stop Reclaim, open it. It goes straight to Home, still signed in.
+
+Also look at, because no renders were made:
+
+- The finish prompt, the "closed" card with Reopen, and "Check your rest alerts" on Training.
+- In airplane mode during a session: Done works and a small "Saved offline" line appears; it goes away after the connection is back.
+
+UNABLE_TO_VERIFY here: no Android device or running emulator was connected on 2026-12-24. Nothing was started on the operator's account.

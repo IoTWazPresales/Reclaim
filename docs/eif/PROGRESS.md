@@ -907,3 +907,9 @@ Durable resume file. Next session: start at the first unfinished node below. Do 
 - `2026-12-24T15:38:54Z` run `R20261224CLOSE` — node.lease.acquire N-0080 lease acquired
 - `2026-12-24T15:58:41Z` run `R20261224CLOSE` — evidence.add EV-0079 for N-0080 @ b0bcbe436e062bb9e995a0976f9fb07d9959b80c (docs/training/recovery/evidence/training-fixes-20261224.md)
 - `2026-12-24T15:58:46Z` run `R20261224CLOSE` — node.lease.acquire N-0081 lease acquired
+- `2026-12-24T16:08:01Z` run `R20261224CLOSE` — node.lease.acquire N-0082 lease acquired
+- `2026-12-24T16:08:06Z` run `R20261224CLOSE` — node.lease.acquire N-0083 lease acquired
+- `2026-12-24T16:08:11Z` run `R20261224CLOSE` — evidence.add EV-0080 for N-0083 @ be6e749fae8c878287866ab88ceac43c4a986db5 (docs/training/recovery/evidence/training-fixes-20261224.md)
+- `2026-12-24T16:08:15Z` run `R20261224CLOSE` — node.stage_note N-0083 HUMAN_CHECK steps=training-fixes-20261224-phone-checks.md
+- `2026-12-24T16:08:29Z` run `R20261224CLOSE` — evidence.add EV-0081 for N-0081 @ c625dd77940b37bd27325c53a221fc8caf7ae91f (docs/training/recovery/evidence/training-fixes-20261224.md)
+- `2026-12-24T16:08:35Z` run `R20261224CLOSE` — evidence.add EV-0082 for N-0082 @ 2b6db0a6bb43dd60011fb0523ad4a1c0f00cd622 (docs/training/recovery/evidence/training-fixes-20261224.md)
