@@ -29,6 +29,12 @@ const staleMocks = vi.hoisted(() => {
   };
 });
 
+vi.mock('@/lib/training/idleSessionClose', () => ({
+  recordSetActivity: vi.fn(async () => undefined),
+}));
+vi.mock('@/lib/notifications/trainingFinishNotificationActions', () => ({
+  applyTrainingFinishAction: vi.fn(async () => 'ignored'),
+}));
 vi.mock('@/lib/training/applySetCompletion', () => ({
   applySetCompletion: (...args: unknown[]) => staleMocks.applySetCompletion(...args),
   applySetSkip: (...args: unknown[]) => staleMocks.applySetSkip(...args),

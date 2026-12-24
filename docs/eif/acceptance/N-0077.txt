@@ -1,0 +1,8 @@
+Idle close: an open lifting session closes 90 min after its last logged set (or after start when no set was logged) through closeTrainingSession with endedAt = last set time; checked in the guided FGS loop tick, on app foreground and when Training opens; no day boundary.
+"Finish workout?" prompt is a setIntent intent 20 min after the last set with actions Finish (canonical close path) and Still training (re-arms the prompt); cleared with the session's other intents.
+From the last planned set of the second-to-last exercise onward Finish is the clear primary action and states how many sets stay unlogged.
+A session with zero sets closes as discarded and is excluded from history, completed counts, program-day completion, performance history and Health Connect.
+The idle close shows one message with Reopen, available for the rest of that local day; reopening does not immediately idle-close again.
+Close works offline (pending close replays with the same endedAt) and an idle close never writes ended_at later than the last set.
+Runs (decision_trace.run) are exempt from the 90 min and discard rules.
+Gates: focused tests, typecheck 0; no empty catch blocks; v1-v5 replay fixtures byte-identical.

@@ -1,0 +1,3 @@
+Version and runtimeVersion are 1.0.6 in app.config.ts and in the uploaded native project (versionName, versionCode, expo_runtime_version); ExactAlarmModule.kt equals the plugin output (test).
+extra.gitSha comes from EAS_BUILD_GIT_COMMIT_HASH; About shows version + short SHA; app_launched logs both.
+Gates: focused tests, typecheck 0, expo config resolves.

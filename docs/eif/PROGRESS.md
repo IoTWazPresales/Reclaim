@@ -10,6 +10,8 @@ Durable resume file. Next session: start at the first unfinished node below. Do 
 
 ## Resume pointer
 
+- **N-0077 workouts close properly, 2026-12-24:** idle close at 90 min after the last logged set through `closeTrainingSession` (foreground-service tick, foreground, Training open), "Finish workout?" intent at 20 min, zero-set sessions discarded, Reopen for the rest of the day, offline close replay. Full 1783 pass, types 0, dual 31, catalogue 357. Device checks pending. [Evidence](../training/recovery/evidence/training-fixes-20261224.md). Next: N-0078 to N-0083 in order (one package, one build).
+
 - **N-0076 progression from real logged work (Package B), 2026-12-03:** complete mixed-load sessions are capacity evidence (governing set = hardest set at the heaviest load that met target; unrated above-prescription set = RIR 0; RPE 8 load at target reps, capped at that load; upward only; 1.5x outlier guard flagged in `decisionTrace.capacityEvidence`); uniform different load becomes the basis (external loads: heavier + targets met = success); load confirmation cleared by the most common logged load; per-user dumbbell step and smallest barbell jump in Training settings. All B fixtures match (bench 102.5x5, Wed follower 95x8, t-bar 57.5x7, curl 27.5x12, crunch 30, calf 105, uniform 100x6, typo flagged); v1-v5 replay identical. Gates: types 0, full 1,769 passed/1 skipped/221 files, dual 31. [Evidence](../training/recovery/evidence/progression-logged-work-20261203.md). Phone checks queued (HUMAN_CHECKS). Preview APK: see evidence doc.
 
 - **N-0075 session lifecycle + guided preflight (Package A), 2026-12-03:** Finish workout is the primary footer action with work remaining (confirm states unlogged planned sets); Minimize is secondary; Cancel & delete sits apart. Open sessions whose last activity is before today and older than the stale threshold are closed through `closeTrainingSession` with `endedAt` = last activity (new optional parameter) before auto-resume, with a snackbar. Start takes a synchronous single-flight latch before any await. New `guidedPreflight.ts` (7 checks; blocks get Fix + explicit Start in Normal; no silent downgrade; `decision_trace.guidedPreflight`; re-run on resume/foreground with a banner); categories re-registered from one shared definition (keeps SKIP_SET); FGS only checks ACTIVITY_RECOGNITION (runs ask before start); expiring 7-day exact-alarm snooze; `ExactAlarmModule` battery-optimisation methods (native, plugin + local android copy). Prep completion promotes the timed first-set intent to the now slot in one reconcile. Gates: types 0, full 1,749 passed/1 skipped/220 files (sequential shards), dual 31 (bundled rg). [Evidence](../training/recovery/evidence/session-lifecycle-20261203.md). Device checks queued (HUMAN_CHECKS). Package B = N-0076 next. Model: Opus 5.5 (strongest available to this session).
@@ -298,6 +300,7 @@ Durable resume file. Next session: start at the first unfinished node below. Do 
 | N-0074 | Progression: benchmark/follower exposures, RIR-aware Epley, added bodyweight, rep restart | in_progress; Packages A+B done; phone check pending | c0fc65e / EV-0073 | recovery/evidence/progression-exposures-20261105.md; .eif/audit/N-0074 | Package B; phone check of follower line and BW display (HUMAN_CHECKS) |
 | N-0075 | Session lifecycle: finish vs minimize, abandoned auto-close, double-start guard, guided preflight | in_progress; device checks pending | see evidence | recovery/evidence/session-lifecycle-20261203.md; .eif/audit/N-0075 | Phone checks (HUMAN_CHECKS) after the N-0076 preview APK |
 | N-0076 | Progression from real logged work: capacity evidence, uniform load, load confirmation, equipment steps | in_progress; phone checks pending | see evidence | recovery/evidence/progression-logged-work-20261203.md; .eif/audit/N-0076 | Phone check: next Monday bench 102.5x5 (HUMAN_CHECKS) |
+| N-0077 | Workouts close properly: idle close, finish prompt, discard, reopen | source done; device checks pending | see evidence | recovery/evidence/training-fixes-20261224.md |
 | N-0001 | N1-source-discovery | complete | 652b92b | EV-0001 PHASE_2 | — |
 | N-0012 | N12-run-detection-harness | complete | 652b92b | EV-0001 PHASE_2 | — |
 | N-0002 | N2-goal-setter-sweep-vitest | complete | 2f9a70c | EV-0002 | — |
@@ -867,3 +870,18 @@ Durable resume file. Next session: start at the first unfinished node below. Do 
 - `2026-12-03T14:51:56Z` run `R20261203LIFE` — evidence.add EV-0075 for N-0075 @ d9a7d22 (docs/training/recovery/evidence/session-lifecycle-20261203.md)
 - `2026-12-03T14:52:00Z` run `R20261203LIFE` — node.lease.acquire N-0076 lease acquired
 - `2026-12-03T15:16:02Z` run `R20261203LIFE` — node.stage_note N-0076 HUMAN_CHECK steps=human-check-phone.md
+- `2026-12-24T14:45:59Z` run `R20261224CLOSE` — node.add N-0077 “Workouts close properly: idle close, finish prompt, discard, reopen” class=feature risk=R3
+- `2026-12-24T14:46:04Z` run `R20261224CLOSE` — node.patch N-0077 exact acceptance criteria from docs/eif/acceptance/N-0077.txt
+- `2026-12-24T14:46:06Z` run `R20261224CLOSE` — node.add N-0078 “Progression cannot be reset or blocked by history failures or open sessions” class=feature risk=R3
+- `2026-12-24T14:46:10Z` run `R20261224CLOSE` — node.patch N-0078 exact acceptance criteria from docs/eif/acceptance/N-0078.txt
+- `2026-12-24T14:46:13Z` run `R20261224CLOSE` — node.add N-0079 “Watch and phone alerts: present first, delivery log, update recheck” class=feature risk=R3
+- `2026-12-24T14:46:16Z` run `R20261224CLOSE` — node.patch N-0079 exact acceptance criteria from docs/eif/acceptance/N-0079.txt
+- `2026-12-24T14:46:18Z` run `R20261224CLOSE` — node.add N-0080 “Guided speed: complete_training_set RPC, local-first Done, serial persistence” class=feature risk=R3
+- `2026-12-24T14:46:22Z` run `R20261224CLOSE` — node.patch N-0080 exact acceptance criteria from docs/eif/acceptance/N-0080.txt
+- `2026-12-24T14:46:25Z` run `R20261224CLOSE` — node.add N-0081 “App opens straight in from the persisted session” class=feature risk=R3
+- `2026-12-24T14:46:29Z` run `R20261224CLOSE` — node.patch N-0081 exact acceptance criteria from docs/eif/acceptance/N-0081.txt
+- `2026-12-24T14:46:31Z` run `R20261224CLOSE` — node.add N-0082 “Identifiable builds: 1.0.6, git SHA in About and app_launched” class=feature risk=R2
+- `2026-12-24T14:46:35Z` run `R20261224CLOSE` — node.patch N-0082 exact acceptance criteria from docs/eif/acceptance/N-0082.txt
+- `2026-12-24T14:46:37Z` run `R20261224CLOSE` — node.add N-0083 “Data repair, gates and EAS preview build” class=feature risk=R3
+- `2026-12-24T14:46:41Z` run `R20261224CLOSE` — node.patch N-0083 exact acceptance criteria from docs/eif/acceptance/N-0083.txt
+- `2026-12-24T14:46:45Z` run `R20261224CLOSE` — node.lease.acquire N-0077 lease acquired

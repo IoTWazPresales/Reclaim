@@ -54,7 +54,14 @@ import { applySetCompletion, applySetSkip } from '@/lib/training/applySetComplet
 import { applySetEdit } from '@/lib/training/applySetEdit';
 import { finalizeTrainingSessionAndCleanup } from '@/lib/training/finalizeTrainingSession';
 import { isSessionWorkComplete } from '@/lib/training/closeTrainingSession';
-import { finishWithRemainingMessage, unloggedPlannedSetCount } from '@/lib/training/sessionFinishCopy';
+import {
+  finishButtonLabel,
+  finishWithRemainingMessage,
+  isFinishTheNextStep,
+  unloggedPlannedSetCount,
+} from '@/lib/training/sessionFinishCopy';
+import { activityFacts, recordSetActivity } from '@/lib/training/idleSessionClose';
+import { syncSessionActivity } from '@/lib/training/sessionActivityStore';
 import {
   GUIDED_PREFLIGHT_FIX_LABELS,
   GUIDED_PREFLIGHT_LABELS,
@@ -454,6 +461,30 @@ function TrainingSessionView({
     };
   }, [shouldForceGuidedNotifications, isEnded, sessionId]);
 
+  // Idle clock (N-0077): the foreground-service tick and an offline close read this record.
+  useEffect(() => {
+    const startedAt = session.started_at;
+    if (isEnded || !startedAt) return;
+    syncSessionActivity(sessionId, {
+      ...activityFacts(startedAt, sessionData.items, null),
+      label: (session as { session_type_label?: string | null }).session_type_label ?? null,
+      run: session.decision_trace?.run === true,
+    }).catch((e) => {
+      logger.warn('[IDLE_CLOSE] activity sync failed', e);
+    });
+    // Mount and session change only; every logged set updates the record itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, isEnded]);
+
+  const noteSetForIdleClose = useCallback(
+    (completedAt: string, reps: number) => {
+      recordSetActivity(sessionId, { completedAt, reps }).catch((e) => {
+        logger.warn('[IDLE_CLOSE] set activity not recorded', e);
+      });
+    },
+    [sessionId],
+  );
+
   const startedAtMs = (session as any).started_at ? new Date((session as any).started_at).getTime() : null;
   const endedAtMs = optimisticEndedAt ? new Date(optimisticEndedAt).getTime() : (session as any).ended_at ? new Date((session as any).ended_at).getTime() : null;
 
@@ -826,6 +857,7 @@ function TrainingSessionView({
             completedAt,
           });
           completionWroteOnline = wroteOnline;
+          noteSetForIdleClose(completedAt, reps);
           patchSessionItemPerformedInCache(qc, sessionId, currentItem.id, {
             setIndex,
             weight,
@@ -984,7 +1016,7 @@ function TrainingSessionView({
         loggingInFlight.current.delete(logKey);
       }
     },
-    [currentItem, qc, sessionId, isEnded, itemsWithOverrides, currentExerciseIndex, shouldForceGuidedNotifications, effectiveNotificationMode, cancelRestFinishNotification],
+    [currentItem, qc, sessionId, isEnded, itemsWithOverrides, currentExerciseIndex, shouldForceGuidedNotifications, effectiveNotificationMode, cancelRestFinishNotification, noteSetForIdleClose],
   );
 
   // Handle set update (editing without marking done)
@@ -1202,7 +1234,9 @@ function TrainingSessionView({
         micro: {
           icon: 'dumbbell',
           title: 'Session complete',
-          subtitle: finalizeResult.pendingClose
+          subtitle: finalizeResult.summary.discarded === true
+            ? 'No sets were logged, so this session is not in your history.'
+            : finalizeResult.pendingClose
             ? 'Saved on this device — will sync when you’re online.'
             : formatSessionHealthMetricsLine({
                 activeCaloriesKcal: finalizeResult.summary.activeCaloriesKcal as number | undefined,
@@ -1308,6 +1342,7 @@ function TrainingSessionView({
         reps: 0,
         completedAt: now,
       });
+      noteSetForIdleClose(now, 0);
 
       if (shouldForceGuidedNotifications) {
         try {
@@ -1351,7 +1386,7 @@ function TrainingSessionView({
       logger.warn('[SKIP_SET] Failed', error);
       Alert.alert('Error', error?.message || 'Failed to skip set');
     }
-  }, [currentItem, sessionId, isEnded, handleNext, qc, shouldForceGuidedNotifications, currentExerciseIndex, itemsWithOverrides]);
+  }, [currentItem, sessionId, isEnded, handleNext, qc, shouldForceGuidedNotifications, currentExerciseIndex, itemsWithOverrides, noteSetForIdleClose]);
 
   // Auto-advance: when rest timer ends and all sets for the current exercise are done,
   // move to next exercise automatically. Also clear RPE selection on exercise change.
@@ -1728,6 +1763,9 @@ function TrainingSessionView({
       })
       .filter(Boolean) as any[];
   }, [itemsWithOverrides]);
+
+  const unloggedSets = unloggedPlannedSetCount(itemsWithOverrides);
+  const finishIsNextStep = !isRunSession && isFinishTheNextStep(itemsWithOverrides);
 
   const footerSafePad = Math.max(insets.bottom, appTheme.spacing.md);
   // Clear the absolute footer once. The footer already includes the system inset.
@@ -2330,20 +2368,29 @@ function TrainingSessionView({
           </>
         ) : (
           <>
-            {/* N-0075 A1: work remaining — Finish workout is primary (confirm states unlogged sets);
-                Minimize keeps the session open; Cancel & delete sits apart behind its own confirm. */}
+            {/* N-0077: before the end of the plan, Finish is available but the set is the next step.
+                From the last set of the second-to-last exercise it is the primary action and says
+                how many sets stay unlogged. Minimize keeps the session open; Cancel & delete sits
+                apart behind its own confirm. */}
             <Button
-              mode="contained"
+              mode={finishIsNextStep ? 'contained' : 'outlined'}
               onPress={() => setShowFinishConfirm(true)}
-              buttonColor={theme.colors.primary}
-              textColor={theme.colors.onPrimary}
+              buttonColor={finishIsNextStep ? theme.colors.primary : undefined}
+              textColor={finishIsNextStep ? theme.colors.onPrimary : theme.colors.primary}
               style={[{ minWidth: 0, alignSelf: 'stretch' }, primaryCapsule.style]}
               contentStyle={[primaryCapsule.contentStyle, { minHeight: 48 }]}
-              labelStyle={[primaryCapsule.labelStyle, { color: theme.colors.onPrimary }]}
+              labelStyle={[
+                primaryCapsule.labelStyle,
+                { color: finishIsNextStep ? theme.colors.onPrimary : theme.colors.primary },
+              ]}
               disabled={isFinalizing}
-              accessibilityLabel="Finish workout"
+              accessibilityLabel={finishIsNextStep ? finishButtonLabel(unloggedSets) : 'Finish workout'}
             >
-              {isFinalizing ? 'Finishing…' : 'Finish workout'}
+              {isFinalizing
+                ? 'Finishing…'
+                : finishIsNextStep
+                  ? finishButtonLabel(unloggedSets)
+                  : 'Finish workout'}
             </Button>
             <View style={{ alignItems: 'center', marginTop: appTheme.spacing.xs }}>
               <Button
@@ -2499,7 +2546,7 @@ function TrainingSessionView({
           <Dialog.Title>Finish workout?</Dialog.Title>
           <Dialog.Content>
             <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-              {finishWithRemainingMessage(unloggedPlannedSetCount(itemsWithOverrides))}
+              {finishWithRemainingMessage(unloggedSets)}
             </Text>
           </Dialog.Content>
           <Dialog.Actions>

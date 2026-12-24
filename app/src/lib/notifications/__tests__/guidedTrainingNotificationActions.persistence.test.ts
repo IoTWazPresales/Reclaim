@@ -15,6 +15,12 @@ const persistMocks = vi.hoisted(() => ({
   getIntent: vi.fn(async (_key?: string): Promise<any> => null),
 }));
 
+vi.mock('@/lib/training/idleSessionClose', () => ({
+  recordSetActivity: vi.fn(async () => undefined),
+}));
+vi.mock('@/lib/notifications/trainingFinishNotificationActions', () => ({
+  applyTrainingFinishAction: vi.fn(async () => 'ignored'),
+}));
 vi.mock('@/lib/training/applySetCompletion', () => ({
   applySetCompletion: (...args: unknown[]) => persistMocks.applySetCompletion(...args),
   applySetSkip: (...args: unknown[]) => persistMocks.applySetSkip(...args),

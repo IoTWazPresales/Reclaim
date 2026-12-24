@@ -12,10 +12,11 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 vi.mock('@/lib/api', () => ({
   getTrainingSession: vi.fn(),
   updateTrainingSession: vi.fn(),
+  updateEndedSessionSummary: vi.fn(async () => undefined),
 }));
 
 vi.mock('@/data/TrainingRepository', () => ({
-  logTrainingEvent: vi.fn(),
+  logTrainingEvent: vi.fn(async () => undefined),
 }));
 
 vi.mock('@/lib/health/healthConnectService', () => ({

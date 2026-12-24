@@ -39,7 +39,7 @@ const HIGH = 6;
 const LOW = 4;
 
 function deps(overrides: Partial<GuidedPreflightDeps> = {}): GuidedPreflightDeps {
-  let categories = ['TRAINING_SET', 'TRAINING_REST'];
+  let categories = ['TRAINING_SET', 'TRAINING_REST', 'TRAINING_FINISH'];
   return {
     platform: 'android',
     androidApiLevel: 34,
@@ -49,7 +49,7 @@ function deps(overrides: Partial<GuidedPreflightDeps> = {}): GuidedPreflightDeps
     ensureChannels: async () => undefined,
     listCategoryIds: async () => categories,
     registerTrainingCategories: async () => {
-      categories = ['TRAINING_SET', 'TRAINING_REST'];
+      categories = ['TRAINING_SET', 'TRAINING_REST', 'TRAINING_FINISH'];
     },
     hasActivityRecognition: async () => true,
     activityRecognitionNeverAsk: async () => false,
@@ -129,7 +129,7 @@ describe('guided preflight matrix', () => {
         listCategoryIds: async () => ids,
         registerTrainingCategories: async () => {
           register();
-          ids = ['TRAINING_SET', 'TRAINING_REST'];
+          ids = ['TRAINING_SET', 'TRAINING_REST', 'TRAINING_FINISH'];
         },
       }),
     );
@@ -151,7 +151,7 @@ describe('guided preflight matrix', () => {
     const rest = calls.find((c) => c[0] === 'TRAINING_REST');
     expect(set?.[1].map((a: { identifier: string }) => a.identifier)).toEqual(['SET_DONE', 'SKIP_SET', 'EDIT_SET']);
     expect(rest?.[1].map((a: { identifier: string }) => a.identifier)).toEqual(['NEXT_SET']);
-    expect(TRAINING_NOTIFICATION_CATEGORIES.map((c) => c.identifier)).toEqual(['TRAINING_SET', 'TRAINING_REST']);
+    expect(TRAINING_NOTIFICATION_CATEGORIES.map((c) => c.identifier)).toEqual(['TRAINING_SET', 'TRAINING_REST', 'TRAINING_FINISH']);
   });
 
   it('activity recognition: block with Allow; permanent denial opens app settings; pre-Android 10 ok', async () => {

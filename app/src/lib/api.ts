@@ -1,3 +1,4 @@
+import { isDiscardedSession } from './training/historySessionVisibility';
 import { completedPerformanceHistory } from './training/performanceHistory';
 import { HISTORY_SESSIONS_PER_EXERCISE } from './training/progression';
 import { withSessionItemMutationLock } from './training/sessionItemMutationLock';
@@ -2160,7 +2161,7 @@ export async function listTrainingSessions(limit = 30): Promise<TrainingSessionR
       .limit(limit);
 
     if (error) throw new Error(error.message);
-    const rows = (data ?? []) as TrainingSessionRow[];
+    const rows = ((data ?? []) as TrainingSessionRow[]).filter((row) => !isDiscardedSession(row));
     await saveReadCache(user.id, cacheKey, rows);
     return rows;
   } catch (e) {
@@ -2190,6 +2191,48 @@ export async function findOpenTrainingSession(): Promise<Pick<
   if (error) throw new Error(error.message);
   const row = (data ?? [])[0] as Pick<TrainingSessionRow, 'id' | 'started_at' | 'ended_at'> | undefined;
   return row ?? null;
+}
+
+/** Every unended session, newest first. Read by the idle close (N-0077). */
+export async function listOpenTrainingSessions(): Promise<TrainingSessionRow[]> {
+  const user = await requireUser();
+  const { data, error } = await supabase
+    .from('training_sessions')
+    .select('*')
+    .eq('user_id', user.id)
+    .not('started_at', 'is', null)
+    .is('ended_at', null)
+    .order('started_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as TrainingSessionRow[];
+}
+
+/** Undo a close. The summary is rebuilt when the session closes again. */
+export async function reopenTrainingSession(id: string): Promise<void> {
+  const user = await requireUser();
+  const { error } = await supabase
+    .from('training_sessions')
+    .update({ ended_at: null, summary: null })
+    .eq('id', id)
+    .eq('user_id', user.id)
+    .select('id')
+    .single();
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Write a closed session's summary without touching ended_at. A session reopened in the
+ * meantime matches no row, so a late calorie read cannot close it again.
+ */
+export async function updateEndedSessionSummary(id: string, summary: Record<string, any>): Promise<void> {
+  const user = await requireUser();
+  const { error } = await supabase
+    .from('training_sessions')
+    .update({ summary })
+    .eq('id', id)
+    .eq('user_id', user.id)
+    .not('ended_at', 'is', null);
+  if (error) throw new Error(error.message);
 }
 
 /**
@@ -2583,7 +2626,7 @@ export async function getRecentExercisePerformances(
   // Do not silently let Supabase's response cap erase exercises outside an old seed.
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase.from('training_session_items')
-      .select('id, session_id, exercise_id, planned, performed, skipped, autoregulation_adjustments, training_sessions!inner(started_at, ended_at, user_id)')
+      .select('id, session_id, exercise_id, planned, performed, skipped, autoregulation_adjustments, training_sessions!inner(started_at, ended_at, user_id, discarded:summary->>discarded)')
       .in('exercise_id', [...new Set(exerciseIds)])
       .eq('training_sessions.user_id', user.id)
       .not('training_sessions.started_at', 'is', null)
@@ -2591,7 +2634,8 @@ export async function getRecentExercisePerformances(
       .range(offset, offset + pageSize - 1);
     if (error) throw new Error(error.message);
     if (!data) throw new Error('Training performance history unavailable');
-    items.push(...data as unknown as typeof items);
+    items.push(...(data as unknown as Array<(typeof items)[number] & { training_sessions: { discarded?: string | null } | null }>)
+      .filter((row) => row.training_sessions?.discarded !== 'true'));
     if (data.length < pageSize) break;
   }
   return completedPerformanceHistory(items, sessionsPerExercise);
@@ -2602,7 +2646,7 @@ export async function getFrozenProgramDayItems(programDayIds: string[]): Promise
   const user = await requireUser();
   if (!programDayIds.length) return {};
   const { data, error } = await supabase.from('training_sessions')
-    .select('id, program_day_id, started_at, created_at, decision_trace, training_session_items(*)')
+    .select('id, program_day_id, started_at, created_at, decision_trace, summary, training_session_items(*)')
     .in('program_day_id', programDayIds)
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
@@ -2610,6 +2654,7 @@ export async function getFrozenProgramDayItems(programDayIds: string[]): Promise
   if (error) throw new Error(error.message);
   const grouped: Record<string, TrainingSessionItemRow[]> = {};
   for (const row of data ?? []) {
+    if (isDiscardedSession(row)) continue; // N-0077: a zero-set session does not complete its day.
     const items = (row.training_session_items ?? []) as TrainingSessionItemRow[];
     const guided = row.decision_trace?.notificationMode === 'guided' && items.length > 0;
     if (!row.started_at && !guided) continue;
@@ -3297,7 +3342,7 @@ export async function listSessionSummaries(
   if (sessionsError) throw new Error(sessionsError.message);
   if (!sessions || sessions.length === 0) return [];
   
-  return sessions.map((s: any) => {
+  return sessions.filter((s: any) => !isDiscardedSession(s)).map((s: any) => {
     const summary = s.summary || {};
     const startedAt = s.started_at ? new Date(s.started_at) : null;
     const endedAt = s.ended_at ? new Date(s.ended_at) : null;

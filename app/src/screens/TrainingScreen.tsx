@@ -12,7 +12,6 @@ import {
   ActivityIndicator,
   IconButton,
   Chip,
-  Snackbar,
 } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { InformationalCard, ActionCard } from '@/components/ui';
@@ -90,9 +89,14 @@ import {
 } from '@/lib/training/guidedPreflight';
 import { enterSingleFlight, leaveSingleFlight } from '@/lib/training/startSingleFlight';
 import {
-  autoCloseAbandonedSessions,
-  formatAutoClosedMessage,
-} from '@/lib/training/abandonedSessionAutoClose';
+  formatIdleClosedMessage,
+  listReopenableSessions,
+  reopenIdleClosedSession,
+  runIdleClosePass,
+  subscribeIdleClosed,
+  type IdleClosedSession,
+} from '@/lib/training/idleSessionClose';
+import { syncSessionActivity } from '@/lib/training/sessionActivityStore';
 import { getUserSettings, type GuidedPrepSeconds } from '@/lib/userSettings';
 import { formatLocalDateYYYYMMDD } from '@/lib/training/dateUtils';
 import {
@@ -238,10 +242,9 @@ export default function TrainingScreen() {
   /** N-0075 A4: latest guided preflight shown in Session Preview. */
   const [guidedPreflight, setGuidedPreflight] = useState<GuidedPreflightResult | null>(null);
   const [preflightRunning, setPreflightRunning] = useState(false);
-  /** N-0075 A2: snackbar after abandoned sessions were auto-closed. */
-  const [autoClosedMessage, setAutoClosedMessage] = useState<string | null>(null);
-  /** Sessions whose auto-close failed this mount (no retry loop; the stale dialog still covers them). */
-  const autoCloseFailedRef = useRef<Set<string>>(new Set());
+  /** N-0077: sessions closed for idleness today. Each can be reopened until the day ends. */
+  const [idleClosed, setIdleClosed] = useState<IdleClosedSession[]>([]);
+  const [reopeningId, setReopeningId] = useState<string | null>(null);
   const staleProgramInvalidatedRef = useRef<string | null>(null);
 
   // Bucket 5: Post-setup reconcile state to prevent CTA flash
@@ -434,39 +437,76 @@ export default function TrainingScreen() {
           if (__DEV__) logger.debug('[TrainingScreen] hasPendingClose', e);
         }
       }
-      // N-0075 A2: close sessions abandoned before today, before auto-resume can open them.
-      const exclude = new Set<string>(autoCloseFailedRef.current);
-      if (activeSessionIdRef.current) exclude.add(activeSessionIdRef.current);
+      // N-0077: close idle sessions before auto-resume can open them. The pass invalidates the
+      // session queries itself when it closed something.
       const openRows = sessions.filter((s: any) => openIds.includes(String(s?.id)));
-      let closed: Awaited<ReturnType<typeof autoCloseAbandonedSessions>>['closed'] = [];
       try {
-        const outcome = await autoCloseAbandonedSessions(openRows, {
-          pendingCloseIds: next,
-          excludeSessionIds: exclude,
-        });
-        closed = outcome.closed;
-        for (const id of outcome.failedSessionIds) autoCloseFailedRef.current.add(id);
+        const { closed } = await runIdleClosePass({ rows: openRows });
+        for (const c of closed) next.add(c.sessionId);
       } catch (e) {
-        logger.warn('[TrainingScreen] abandoned-session auto-close failed', e);
+        logger.warn('[TrainingScreen] idle close failed', e);
       }
-      for (const c of closed) next.add(c.sessionId);
       if (!cancelled) {
         setPendingCloseIds(next);
         setPendingCloseReady(true);
       }
-      if (closed.length > 0) {
-        setAutoClosedMessage(closed.map((c) => formatAutoClosedMessage(c)).join('\n'));
-        qc.invalidateQueries({ queryKey: ['training:sessions'] });
-        qc.invalidateQueries({ queryKey: ['training:frozenWeek'] });
-        qc.invalidateQueries({ queryKey: ['training:sessions:analytics'] });
-      }
-    })().catch(() => {
+    })().catch((e) => {
+      logger.warn('[TrainingScreen] open-session check failed', e);
       if (!cancelled) setPendingCloseReady(true);
     });
     return () => {
       cancelled = true;
     };
   }, [sessionsQ.data, qc]);
+
+  // Idle closes also happen from the foreground-service tick and on app foreground.
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = () => {
+      listReopenableSessions()
+        .then((rows) => {
+          if (cancelled) return;
+          setIdleClosed(rows);
+          const onScreen = activeSessionIdRef.current;
+          if (onScreen && rows.some((row) => row.sessionId === onScreen)) {
+            dismissedResumeSessionIdRef.current = onScreen;
+            setActiveSessionId(null);
+          }
+        })
+        .catch((e) => {
+          logger.warn('[TrainingScreen] reopen list failed', e);
+        });
+    };
+    refresh();
+    const unsubscribe = subscribeIdleClosed(refresh);
+    const appState = AppState.addEventListener('change', (next) => {
+      if (next === 'active') refresh();
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      appState.remove();
+    };
+  }, []);
+
+  const handleReopenIdleClosed = useCallback(async (sessionId: string) => {
+    setReopeningId(sessionId);
+    try {
+      await reopenIdleClosedSession(sessionId);
+      setPendingCloseIds((prev) => {
+        const next = new Set(prev);
+        next.delete(sessionId);
+        return next;
+      });
+      dismissedResumeSessionIdRef.current = null;
+      setActiveSessionId(sessionId);
+    } catch (e) {
+      logger.warn('[TrainingScreen] reopen failed', e);
+      Alert.alert('Couldn\'t reopen the session', 'Check your connection and try again.');
+    } finally {
+      setReopeningId(null);
+    }
+  }, []);
 
   const inProgressSession = useMemo(() => {
     if (!sessionsQ.data || !pendingCloseReady) return null;
@@ -683,6 +723,11 @@ export default function TrainingScreen() {
       });
 
       void markTrainingSessionStartForHealthConnect();
+      syncSessionActivity(sessionId, {
+        startedAt: new Date().toISOString(),
+        label: programDay.label ?? null,
+        run: plan.template === 'run',
+      }).catch((e) => logger.warn('[IDLE_CLOSE] start not recorded', e));
 
       await updateTrainingSession(sessionId, {
         decisionTrace: {
@@ -1410,6 +1455,33 @@ export default function TrainingScreen() {
       >
         {activeTab === 'today' ? (
           <>
+            {idleClosed.length > 0 ? (
+              <View style={{ marginBottom: appTheme.spacing.lg }}>
+                <InformationalCard marginBottom={0} style={utilitySurface}>
+                  {idleClosed.map((closed) => (
+                    <View
+                      key={closed.sessionId}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: appTheme.spacing.sm }}
+                    >
+                      <Text variant="bodyMedium" style={{ flex: 1, color: theme.colors.onSurface }}>
+                        {formatIdleClosedMessage(closed)}
+                      </Text>
+                      <Button
+                        mode="text"
+                        compact
+                        loading={reopeningId === closed.sessionId}
+                        // One open session at a time.
+                        disabled={reopeningId != null || inProgressSession != null}
+                        onPress={() => void handleReopenIdleClosed(closed.sessionId)}
+                        accessibilityLabel={`Reopen ${closed.label ?? ''} session`.replace('  ', ' ')}
+                      >
+                        Reopen
+                      </Button>
+                    </View>
+                  ))}
+                </InformationalCard>
+              </View>
+            ) : null}
             {inProgressSession ? (
               <View style={{ marginBottom: appTheme.spacing.lg }}>
                 <ActionCard marginBottom={0}>
@@ -1802,13 +1874,6 @@ export default function TrainingScreen() {
           setSelectedProgramDay(null);
         }}
       />
-      <Snackbar
-        visible={autoClosedMessage != null}
-        onDismiss={() => setAutoClosedMessage(null)}
-        action={{ label: 'OK', onPress: () => setAutoClosedMessage(null) }}
-      >
-        {autoClosedMessage ?? ''}
-      </Snackbar>
     </View>
   );
 }

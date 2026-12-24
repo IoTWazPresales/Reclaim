@@ -1,0 +1,5 @@
+The app mounts from the locally persisted session without a network call; the token refreshes in the background.
+Sign-out happens only on a server-invalid refresh token or explicit sign-out, never on timeout or network failure; the deleted-account guard is kept.
+With onboarding marked complete locally no remote call holds the splash; the "Checking sign-in..." copy is gone.
+Test: expired access token with every fetch failing resolves to the app route, still signed in.
+Gates: focused tests, typecheck 0.

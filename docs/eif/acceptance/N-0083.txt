@@ -1,0 +1,5 @@
+The five named sessions have ended_at = last set time, recomputed durationMinutes, calorie fields removed, energyRereadPending = true and old values in summary.repair; before/after rows recorded.
+training_1797870660856_9n2stuk and training_1797958623544_1pnzgrs stay open.
+Full suite, typecheck, dual-path audit and catalogue QA pass; v1-v5 fixtures byte-identical; origin HEAD equals local HEAD.
+EAS preview Android build from the pushed commit reaches FINISHED.
+Phone checks are queued in HUMAN_CHECKS.md.

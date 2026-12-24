@@ -15,6 +15,7 @@ export type TrainingCategoryAction = {
 
 export const TRAINING_SET_CATEGORY_ID = 'TRAINING_SET';
 export const TRAINING_REST_CATEGORY_ID = 'TRAINING_REST';
+export const TRAINING_FINISH_CATEGORY_ID = 'TRAINING_FINISH';
 
 export const TRAINING_NOTIFICATION_CATEGORIES: ReadonlyArray<{
   identifier: string;
@@ -50,6 +51,22 @@ export const TRAINING_NOTIFICATION_CATEGORIES: ReadonlyArray<{
       {
         identifier: 'NEXT_SET',
         buttonTitle: 'Next set',
+        options: { opensAppToForeground: false },
+      },
+    ],
+  },
+  {
+    // "Finish workout?" after the last logged set. Both act without unlocking the phone.
+    identifier: TRAINING_FINISH_CATEGORY_ID,
+    actions: [
+      {
+        identifier: 'FINISH_WORKOUT',
+        buttonTitle: 'Finish',
+        options: { opensAppToForeground: false },
+      },
+      {
+        identifier: 'STILL_TRAINING',
+        buttonTitle: 'Still training',
         options: { opensAppToForeground: false },
       },
     ],

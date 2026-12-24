@@ -47,6 +47,12 @@ vi.mock('@/lib/notifications/trainingNotificationScheduler', () => ({
     nextSetMocks.clearTrainingIntentsForSession(...args),
 }));
 
+vi.mock('@/lib/training/idleSessionClose', () => ({
+  recordSetActivity: vi.fn(async () => undefined),
+}));
+vi.mock('@/lib/notifications/trainingFinishNotificationActions', () => ({
+  applyTrainingFinishAction: vi.fn(async () => 'ignored'),
+}));
 vi.mock('@/lib/training/applySetCompletion', () => ({
   applySetCompletion: vi.fn(),
   applySetSkip: vi.fn(),

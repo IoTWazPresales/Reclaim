@@ -33,6 +33,15 @@ export function isHistoryRun(session: HistorySession): boolean {
   return session.decision_trace?.run === true;
 }
 
+/**
+ * A lifting session closed with no logged set (N-0077). The row stays so it can be reopened the
+ * same day, but it is not a workout: not in History, counts, program-day completion,
+ * progression or Health Connect.
+ */
+export function isDiscardedSession(session: { summary?: unknown } | null | undefined): boolean {
+  return summaryObject(session?.summary)?.discarded === true;
+}
+
 export function wallClockMinutes(startedAt: string | null | undefined, endedAt: string | null | undefined): number | null {
   if (!startedAt || !endedAt) return null;
   const start = new Date(startedAt).getTime();
@@ -52,6 +61,7 @@ export function closedAfterLongPause(
 export function sessionVisibleInHistory(session: HistorySession): boolean {
   if (!session.ended_at) return true;
   if (isHistoryRun(session)) return true;
+  if (isDiscardedSession(session)) return false;
   const summary = summaryObject(session.summary);
   if (!summary) return true;
   const exercises = Number(summary.exercisesCompleted ?? summary.exercises_completed ?? 0);

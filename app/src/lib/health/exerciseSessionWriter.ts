@@ -79,6 +79,11 @@ export async function writeTrainingExerciseSessionToHealthConnect(
   options?: {
     exercise?: 'strength' | 'running';
     route?: Array<{ recordedAt: string; latitude: number; longitude: number; accuracyM?: number }>;
+    /**
+     * Training session id. Health Connect keeps one record per client id, so a session that was
+     * reopened and closed again replaces its record instead of adding an overlapping one.
+     */
+    clientRecordId?: string;
   },
 ): Promise<ExerciseSessionWriteResult> {
   openSessionStartIso = null;
@@ -102,6 +107,9 @@ export async function writeTrainingExerciseSessionToHealthConnect(
         startTime: startedAtIso,
         endTime: endedAtIso,
         title: running ? 'Reclaim run' : 'Reclaim strength training',
+        ...(options?.clientRecordId
+          ? { metadata: { clientRecordId: options.clientRecordId, clientRecordVersion: Date.now() } }
+          : {}),
         ...(running && route.length > 0
           ? {
               exerciseRoute: {

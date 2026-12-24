@@ -21,6 +21,8 @@ import {
   TRAINING_SESSION_BUFFER_WRITES_ENABLED,
   flushBufferedSessionWrites,
 } from '@/lib/training/sessionWriteBuffer';
+import { clearSessionActivity } from '@/lib/training/sessionActivityStore';
+import { withQueuedSets } from '@/lib/training/queuedSetMerge';
 import { logger } from '@/lib/logger';
 import {
   clearTrainingIntentsForSession,
@@ -49,6 +51,8 @@ export type CloseTrainingSessionInput = {
    * window describe the workout, not the moment the app noticed it was left open.
    */
   endedAt?: string;
+  /** Closed because logging stopped: `endedAt` is the last set and "now" is never written. */
+  idle?: boolean;
 };
 
 export type CloseTrainingSessionResult = {
@@ -79,7 +83,8 @@ async function readPendingCloseMap(): Promise<Record<string, string>> {
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, string>;
     return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
+  } catch (e) {
+    logger.warn('[closeTrainingSession] pending-close read failed', e);
     return {};
   }
 }
@@ -108,7 +113,8 @@ export async function hasPendingClose(sessionId: string): Promise<boolean> {
   try {
     const queue = await loadOfflineQueue();
     return queue.some((op) => op.type === 'finalizeSession' && op.sessionId === sessionId);
-  } catch {
+  } catch (e) {
+    logger.warn('[closeTrainingSession] pending-close queue read failed', e);
     return false;
   }
 }
@@ -118,19 +124,26 @@ export function isSessionWorkComplete(items: TrainingSessionItemRow[]): boolean 
   return buildNotificationWorkChain(items).sessionComplete;
 }
 
-function buildMinimalSummary(
+/** Logged work: a skipped set is stored with 0 reps and is not a set. */
+export function hasLoggedSet(items: TrainingSessionItemRow[]): boolean {
+  return items.some((item) => (item.performed?.sets ?? []).some((set) => set.reps > 0));
+}
+
+export function buildMinimalSummary(
   items: TrainingSessionItemRow[],
   startedAt: string | null,
   endedAt: string,
   existingSummary?: Record<string, unknown> | null,
+  isRun = false,
 ): Record<string, unknown> {
   const sessionSummary = computeSessionSummaryFromItems(items, startedAt, endedAt);
   const exercisesCompleted = items.filter(
     (i) => !i.skipped && (i.performed?.sets?.length ?? 0) > 0,
   ).length;
   const exercisesSkipped = items.filter((i) => i.skipped).length;
+  const { discarded: _discarded, closedWithoutItems: _withoutItems, ...kept } = existingSummary ?? {};
   return {
-    ...(existingSummary ?? {}),
+    ...kept,
     durationMinutes: Math.round(sessionSummary.elapsedSeconds / 60),
     exercisesCompleted,
     exercisesSkipped,
@@ -139,7 +152,27 @@ function buildMinimalSummary(
     prs: Array.isArray((existingSummary as { prs?: unknown })?.prs)
       ? (existingSummary as { prs: unknown[] }).prs
       : [],
+    ...(!isRun && !hasLoggedSet(items) ? { discarded: true } : {}),
   };
+}
+
+/** Items as the user left them: server rows plus sets still waiting in the offline queue. */
+async function includeQueuedSets(items: TrainingSessionItemRow[]): Promise<TrainingSessionItemRow[]> {
+  try {
+    return withQueuedSets(items, await loadOfflineQueue());
+  } catch (e) {
+    logger.warn('[closeTrainingSession] queued sets unavailable for the summary', e);
+    return items;
+  }
+}
+
+/** The close is durable (online or queued): the idle clock for this session is done. */
+async function forgetSessionActivity(sessionId: string): Promise<void> {
+  try {
+    await clearSessionActivity(sessionId);
+  } catch (e) {
+    logger.warn('[closeTrainingSession] activity clear failed', e);
+  }
 }
 
 /**
@@ -165,6 +198,7 @@ export async function enrichClosedSessionInBackground(args: {
         writeTrainingExerciseSessionToHealthConnect(sessionStartIso, args.endedAt, {
           exercise: args.run ? 'running' : 'strength',
           route,
+          clientRecordId: args.sessionId,
         }),
         CLOSE_PHASE1_TIMEOUT_MS,
         'hcWrite',
@@ -199,7 +233,7 @@ export async function enrichClosedSessionInBackground(args: {
       : energyExtras;
 
     await withTimeout(
-      persistSessionCalorieSummary(args.sessionId, args.endedAt, summaryToStore),
+      persistSessionCalorieSummary(args.sessionId, summaryToStore),
       CLOSE_PHASE1_TIMEOUT_MS,
       'summaryEnrich',
     ).catch((e) => {
@@ -215,7 +249,7 @@ export async function enrichClosedSessionInBackground(args: {
           const summary = loaded.session.summary;
           return summary && typeof summary === 'object' && !Array.isArray(summary) ? summary : {};
         },
-        saveSummary: (summary) => persistSessionCalorieSummary(args.sessionId, args.endedAt, summary),
+        saveSummary: (summary) => persistSessionCalorieSummary(args.sessionId, summary),
       });
     }
   } catch (e) {
@@ -245,12 +279,31 @@ export function resolveCloseEndedAt(
 }
 
 /**
+ * Close timestamp for an idle session: the last set, or the start when nothing was logged.
+ * Never now, because that would be later than the last set. Exported for unit tests.
+ */
+export function resolveIdleEndedAt(lastSetAt: string | undefined, startedAt: string | null): string {
+  const last = lastSetAt ? Date.parse(lastSetAt) : Number.NaN;
+  const started = startedAt ? Date.parse(startedAt) : Number.NaN;
+  if (Number.isFinite(last) && !(last < started)) return new Date(last).toISOString();
+  if (Number.isFinite(started)) return new Date(started).toISOString();
+  throw new Error('An idle close needs the last set time or the session start.');
+}
+
+/** Queued closes are written later; the calorie read for them is retried from History. */
+function queuedSummary(summary: Record<string, unknown>): Record<string, unknown> {
+  return summary.discarded === true ? summary : { ...summary, energyRereadPending: true };
+}
+
+/**
  * Durable session close (Phase 1). Writes ended_at before any HC work.
  */
 export async function closeTrainingSession(
   input: CloseTrainingSessionInput,
 ): Promise<CloseTrainingSessionResult> {
-  const endedAt = resolveCloseEndedAt(input.endedAt, input.startedAt ?? null);
+  const endedAt = input.idle
+    ? resolveIdleEndedAt(input.endedAt, input.startedAt ?? null)
+    : resolveCloseEndedAt(input.endedAt, input.startedAt ?? null);
   // Mark pending before any network so auto-resume cannot resurrect on load failure.
   await markSessionPendingClose(input.sessionId, endedAt);
 
@@ -268,6 +321,20 @@ export async function closeTrainingSession(
       items = loaded.items;
       startedAt = loaded.session.started_at;
       if (loaded.session.decision_trace?.run === true) isRun = true;
+      if (loaded.session.ended_at) {
+        // Another path closed it first; its ended_at stands.
+        await clearSessionPendingClose(input.sessionId);
+        await forgetSessionActivity(input.sessionId);
+        await clearTrainingIntentsForSession(input.sessionId).catch((e) => {
+          logger.warn('[closeTrainingSession] intent clear failed', e);
+        });
+        return {
+          endedAt: loaded.session.ended_at,
+          wroteOnline: true,
+          summary: loaded.session.summary ?? {},
+          pendingClose: false,
+        };
+      }
     } catch (e) {
       logger.warn('[closeTrainingSession] load failed — enqueue minimal close', e);
       const summary = {
@@ -285,14 +352,15 @@ export async function closeTrainingSession(
         payload: { endedAt, summary },
         timestamp: endedAt,
       });
+      await forgetSessionActivity(input.sessionId);
       try {
         // Load failed — still clear prompts + FGS; keep/re-arm stale until queue syncs ended_at.
         await clearTrainingPromptIntentsForSession(input.sessionId);
         try {
           const { stopGuidedSessionFgs } = await import('@/lib/training/guidedSessionFgs');
           await stopGuidedSessionFgs(`close_pending:${input.sessionId}`);
-        } catch {
-          /* non-blocking */
+        } catch (fgsError) {
+          logger.warn('[closeTrainingSession] FGS stop failed', fgsError);
         }
         await scheduleTrainingStaleSessionCheck(input.sessionId, getStaleSessionThresholdMs(), {
           deferReconcile: true,
@@ -325,7 +393,14 @@ export async function closeTrainingSession(
     }
   }
 
-  const summary = buildMinimalSummary(items, startedAt, endedAt, input.existingSummary);
+  const summary = buildMinimalSummary(
+    await includeQueuedSets(items),
+    startedAt,
+    endedAt,
+    input.existingSummary,
+    isRun,
+  );
+  const discarded = summary.discarded === true;
 
   let wroteOnline = false;
   try {
@@ -351,10 +426,11 @@ export async function closeTrainingSession(
     await enqueueOperation({
       type: 'finalizeSession',
       sessionId: input.sessionId,
-      payload: { endedAt, summary },
+      payload: { endedAt, summary: queuedSummary(summary) },
       timestamp: endedAt,
     });
   }
+  await forgetSessionActivity(input.sessionId);
 
   try {
     if (wroteOnline) {
@@ -366,8 +442,8 @@ export async function closeTrainingSession(
       try {
         const { stopGuidedSessionFgs } = await import('@/lib/training/guidedSessionFgs');
         await stopGuidedSessionFgs(`close_pending:${input.sessionId}`);
-      } catch {
-        /* non-blocking */
+      } catch (fgsError) {
+        logger.warn('[closeTrainingSession] FGS stop failed', fgsError);
       }
       await scheduleTrainingStaleSessionCheck(input.sessionId, getStaleSessionThresholdMs(), {
         deferReconcile: true,
@@ -378,14 +454,18 @@ export async function closeTrainingSession(
     logger.warn('[closeTrainingSession] intent clear failed', err);
   }
 
-  // Phase 2 — do not await.
-  void enrichClosedSessionInBackground({
-    sessionId: input.sessionId,
-    startedAt,
-    endedAt,
-    summary,
-    run: isRun,
-  });
+  // Phase 2 — do not await. A session with no logged set is not a workout for Health Connect.
+  if (discarded) {
+    consumeOpenTrainingSessionStart();
+  } else {
+    void enrichClosedSessionInBackground({
+      sessionId: input.sessionId,
+      startedAt,
+      endedAt,
+      summary,
+      run: isRun,
+    });
+  }
 
   return {
     endedAt,
@@ -394,6 +474,42 @@ export async function closeTrainingSession(
     bufferFlushFailed: bufferFlushFailed > 0 ? bufferFlushFailed : undefined,
     pendingClose: !wroteOnline,
   };
+}
+
+/**
+ * Replay of a queued close. A close queued without its items (the session could not be loaded)
+ * gets its summary now, so real sets are counted and an empty session is discarded.
+ */
+export async function replayQueuedClose(operation: {
+  sessionId: string;
+  payload: { endedAt: string; summary: any };
+}): Promise<void> {
+  const { sessionId, payload } = operation;
+  let summary = (payload.summary ?? {}) as Record<string, unknown>;
+  let enrich: Parameters<typeof enrichClosedSessionInBackground>[0] | null = null;
+  if (summary.closedWithoutItems === true) {
+    const loaded = await getTrainingSession(sessionId);
+    if (loaded.session.ended_at) {
+      await clearSessionPendingClose(sessionId);
+      return;
+    }
+    const run = loaded.session.decision_trace?.run === true;
+    const startedAt = loaded.session.started_at;
+    summary = queuedSummary(
+      buildMinimalSummary(await includeQueuedSets(loaded.items), startedAt, payload.endedAt, summary, run),
+    );
+    if (summary.discarded !== true) {
+      enrich = { sessionId, startedAt, endedAt: payload.endedAt, summary, run };
+    }
+  }
+  await updateTrainingSession(sessionId, { endedAt: payload.endedAt, summary });
+  await clearSessionPendingClose(sessionId);
+  try {
+    await clearTrainingIntentsForSession(sessionId);
+  } catch (e) {
+    logger.warn('[closeTrainingSession] intent clear after replay failed', e);
+  }
+  if (enrich) void enrichClosedSessionInBackground(enrich);
 }
 
 /** Back-compat wrapper used by existing call sites. */

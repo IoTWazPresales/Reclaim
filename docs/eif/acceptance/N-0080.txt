@@ -1,0 +1,9 @@
+Migration complete_training_set (SECURITY INVOKER, search_path = public) applied to the live project: locks the item after an auth.uid() ownership check, rejects a changed exercise with a distinct code, inserts the log ON CONFLICT (id) DO NOTHING, merges performed.sets exactly like mergePerformedSetSlices, returns log and performed; verified live in a rolled-back transaction.
+applySetCompletion / applySetSkip online path and offline replay use that one RPC; decision logic of guidedSetCompletionCanonical / applySetCompletion unchanged.
+requireUser uses getSession; getUser stays only for account deletion and data export.
+isNetworkAvailable uses NetInfo; the 10 s probe interval is gone.
+UI Done updates runtime state and caches, starts rest and schedules the next intent at once; persistence runs through a per-session serial queue; final failure goes to the offline queue with the same id plus a "Saved offline" note; ops enqueued during a sync are not lost.
+The 3 s refetchInterval is removed; refetch on foreground, cache patch from the notification action handler, invalidate after offline replay; a test shows watch Done updates the phone UI cache.
+logTrainingEvent is fire-and-forget in the hot path; the notification_events insert is removed; ownership-only pre-selects are removed and exercise-swap guards kept.
+Requests per set before/after are measured by test and reported.
+Gates: focused tests, typecheck 0, v1-v5 replay fixtures byte-identical.

@@ -6,6 +6,7 @@
  * - `training_now:{sessionId}`  — immediate prompt (set / rest started)
  * - `training_at:{sessionId}`   — absolute-timestamp prompt (rest end)
  * - `training_stale:{sessionId}` — "still open?" safety net
+ * - `training_finish:{sessionId}` — "Finish workout?" after the last set (N-0077)
  *
  * OS identifiers are deliberately separate for now vs at so scheduling the
  * timed rest-end alarm cannot cancel/replace the live rest tile.
@@ -24,6 +25,11 @@ export function trainingTimedIntentKey(sessionId: string): string {
 /** Intent key for proactive "still open?" stale-session check. */
 export function trainingStaleIntentKey(sessionId: string): string {
   return `training_stale:${sessionId}`;
+}
+
+/** Intent key for the "Finish workout?" prompt after the last logged set. */
+export function trainingFinishIntentKey(sessionId: string): string {
+  return `training_finish:${sessionId}`;
 }
 
 /**
@@ -55,6 +61,11 @@ export function trainingTimedNotificationIdentifier(sessionId: string): string {
 /** Separate OS id so stale check does not replace live set/rest tile. */
 export function trainingStaleNotificationIdentifier(sessionId: string): string {
   return `reclaim-training-stale-${sessionId}`;
+}
+
+/** Separate OS id so "Finish workout?" does not replace the live set/rest tile. */
+export function trainingFinishNotificationIdentifier(sessionId: string): string {
+  return `reclaim-training-finish-${sessionId}`;
 }
 
 /** Separate OS id for the ongoing session-active tile. */

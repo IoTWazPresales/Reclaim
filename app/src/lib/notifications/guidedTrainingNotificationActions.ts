@@ -13,6 +13,10 @@ import { logger } from '@/lib/logger';
 import { setIntent, getIntent } from '@/lib/notifications/NotificationIntentStore';
 import { reconcileNotifications } from '@/lib/notifications/NotificationScheduler';
 import { wasActionProcessed, markActionProcessed } from '@/lib/notifications/ActionIdempotencyStore';
+import {
+  applyTrainingFinishAction,
+  type TrainingFinishData,
+} from '@/lib/notifications/trainingFinishNotificationActions';
 import { queryClient } from '@/lib/queryClient';
 import { applySetCompletion, applySetSkip } from '@/lib/training/applySetCompletion';
 import { patchSessionItemPerformedInCache } from '@/lib/training/sessionQueryPatch';
@@ -26,6 +30,7 @@ import {
   scheduleGuidedTrainingNextSetFromDb,
 } from '@/lib/training/scheduleGuidedTrainingAfterSetPersist';
 import { updateSessionCursorState } from '@/lib/api';
+import { recordSetActivity } from '@/lib/training/idleSessionClose';
 import { savePendingGuidedExternalRest } from '@/lib/training/guidedPendingExternalRestStore';
 import { finalizeTrainingSessionAndCleanup } from '@/lib/training/finalizeTrainingSession';
 import { traceGuidedTransition, type GuidedTraceDelivery } from '@/lib/training/guidedTransitionTrace';
@@ -50,6 +55,7 @@ export type TrainingRestData = {
 };
 
 export type TrainingNotificationData =
+  | TrainingFinishData
   | TrainingReminderData
   | TrainingSetActionData
   | TrainingRestData;
@@ -124,6 +130,20 @@ export async function handleGuidedTrainingNotificationAction({
   trainingNotifLog,
   guidedDelivery,
 }: HandleTrainingActionParams): Promise<boolean> {
+  if (data.type === 'TRAINING_FINISH') {
+    const claimed = await beginActionClaim(key);
+    if (!claimed) return true;
+    try {
+      const outcome = await applyTrainingFinishAction(action, data);
+      trainingNotifLog?.('onAction', { action, sessionId: data.sessionId, outcome });
+      await markActionProcessed(key);
+    } finally {
+      // A failure is rethrown: the durable action queue keeps the tap for a retry.
+      endActionClaim(key);
+    }
+    return true;
+  }
+
   if (data.type === 'TRAINING_REMINDER') {
     if (action === 'START_SESSION') {
       await markActionProcessed(key);
@@ -295,6 +315,7 @@ export async function handleGuidedTrainingNotificationAction({
           note: `training:* after ${verb}`,
         });
 
+        await recordSetActivity(sessionId, { completedAt, reps }, { deferReconcile: true });
         const scheduleResult = await scheduleGuidedTrainingAfterSetPersist(
           {
             sessionId,

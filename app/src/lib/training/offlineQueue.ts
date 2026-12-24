@@ -179,6 +179,14 @@ export async function dequeueOperation(operationId: string): Promise<void> {
   await persistOfflineQueue(filtered);
 }
 
+/** Drop a close that has not reached the server, so the session stays open (reopen). */
+export async function dequeueSessionClose(sessionId: string): Promise<void> {
+  const queue = await loadOfflineQueue();
+  await persistOfflineQueue(
+    queue.filter((op) => !(op.type === 'finalizeSession' && op.sessionId === sessionId)),
+  );
+}
+
 /**
  * Clear entire queue (after successful bulk sync)
  */

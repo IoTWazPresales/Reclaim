@@ -1,0 +1,6 @@
+deliverGuidedRestEnd presents first, guarded only by a local session-ended marker, with no network read before the alert; the server check runs afterwards and dismisses the alert if the session ended.
+Notification/watch Done: claim, compute outcome, setIntent for next rest/prompt + reconcile, persist, mark processed; wasActionProcessed / beginActionClaim intact; a failed persist goes to the offline queue with the same id.
+Notification permission, exact alarm and battery optimisation are rechecked after every app update regardless of the snooze timer.
+One fire-and-forget app_logs row guided_rest_alert per rest end, release builds included, with scheduledAt, presentedAt, delayMs, source (os_alarm | fgs_timer), exactAlarmGranted, batteryOptimised, fgsRunning.
+The rest-end alert is a new alerting notification on the training channel: high importance, not ongoing, not local-only, not only-alert-once (tested against builder and scheduler source).
+Gates: focused tests, typecheck 0.

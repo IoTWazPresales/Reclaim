@@ -29,6 +29,7 @@ import {
 } from '@/lib/notifications/trainingNotificationScheduler';
 import {
   handleGuidedTrainingNotificationAction,
+  type TrainingNotificationData,
   type TrainingReminderData,
   type TrainingRestData,
   type TrainingSetActionData,
@@ -42,6 +43,7 @@ import {
   applyDuplicateProcessedDismiss,
   applyFinallyResponseDismiss,
 } from '@/lib/notifications/guidedDuplicateDismiss';
+import { runIdleClosePass } from '@/lib/training/idleSessionClose';
 import { invalidateQueriesAfterMedDoseReplay } from '@/lib/sync/postReplayQueryInvalidation';
 import type { GuidedTraceDelivery } from '@/lib/training/guidedTransitionTrace';
 import { registerTrainingNotificationCategories } from '@/lib/notifications/trainingNotificationCategories';
@@ -192,7 +194,8 @@ async function processNotificationResponse(
     (
       (data as any)?.type === 'TRAINING_SET' ||
       (data as any)?.type === 'TRAINING_REST' ||
-      (data as any)?.type === 'TRAINING_REMINDER'
+      (data as any)?.type === 'TRAINING_REMINDER' ||
+      (data as any)?.type === 'TRAINING_FINISH'
     );
   const isDeferredMedAction =
     action !== Notifications.DEFAULT_ACTION_IDENTIFIER &&
@@ -308,7 +311,8 @@ async function processNotificationResponse(
       (data as any)?.type === 'TRAINING_REMINDER' ||
       (data as any)?.type === 'TRAINING_SET' ||
       (data as any)?.type === 'TRAINING_REST' ||
-      (data as any)?.type === 'TRAINING_STALE'
+      (data as any)?.type === 'TRAINING_STALE' ||
+      (data as any)?.type === 'TRAINING_FINISH'
     ) {
       safeNavigate('App', {
         screen: 'Training',
@@ -365,13 +369,14 @@ async function processNotificationResponse(
     if (
       (data as any)?.type === 'TRAINING_REMINDER' ||
       (data as any)?.type === 'TRAINING_SET' ||
-      (data as any)?.type === 'TRAINING_REST'
+      (data as any)?.type === 'TRAINING_REST' ||
+      (data as any)?.type === 'TRAINING_FINISH'
     ) {
       const handled = await handleGuidedTrainingNotificationAction({
         action,
         key,
         response,
-        data: data as TrainingReminderData | TrainingSetActionData | TrainingRestData,
+        data: data as TrainingNotificationData,
         trainingNotifLog,
         guidedDelivery,
       });
@@ -638,6 +643,10 @@ export function useNotifications() {
         });
       }
 
+      void runIdleClosePass().catch((e) => {
+        logger.warn('[IDLE_CLOSE] startup check failed', e);
+      });
+
       // Replay any queued med doses (from TAKE/SKIP failures)
       const medSync = await syncMedDoseQueue(logMedDose);
       if (medSync.synced > 0) {
@@ -736,6 +745,10 @@ export function useNotifications() {
             logger.warn('[NOTIF_ACTION] Failed to process queued response', err);
           }
         })();
+        // Close a session nobody has logged to for 90 minutes, wherever the app was opened.
+        void runIdleClosePass().catch((e) => {
+          logger.warn('[IDLE_CLOSE] foreground check failed', e);
+        });
         clearBadge().catch((e) => { if (__DEV__) logger.debug('[useNotifications]', e); });
         reconcileWithCooldown('foreground reconcile', true).catch((e) => { if (__DEV__) logger.debug('[useNotifications]', e); });
         syncMedDoseQueue(logMedDose).then(async (r) => {

@@ -3,7 +3,7 @@
  * session summary. The stored grain stays the session window. No per-set split.
  */
 import { healthConnectGetActiveEnergyForSessionWindow } from '@/lib/health/healthConnectService';
-import { getTrainingSession, updateTrainingSession } from '@/lib/api';
+import { getTrainingSession, updateEndedSessionSummary } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { commitSessionCalorieReread, type SessionCalorieWindow } from '@/lib/training/sessionCalorieReread';
 
@@ -18,12 +18,12 @@ export function resetSessionCalorieRereadAttemptsForTests(): void {
   inFlight.clear();
 }
 
+/** Summary only: ended_at belongs to closeTrainingSession, and a reopened session is left alone. */
 export async function persistSessionCalorieSummary(
   sessionId: string,
-  endedAt: string,
   summary: Record<string, unknown>,
 ): Promise<void> {
-  await updateTrainingSession(sessionId, { endedAt, summary });
+  await updateEndedSessionSummary(sessionId, summary);
   await queryClient.invalidateQueries({ queryKey: ['training:sessions'] });
   await queryClient.invalidateQueries({ queryKey: ['training:sessions:analytics'] });
   await queryClient.invalidateQueries({ queryKey: ['training:session', sessionId] });
@@ -56,7 +56,7 @@ export async function rereadSessionCalories(args: {
       new Date(nowMs).toISOString(),
     );
     if (!committed.save) return;
-    await persistSessionCalorieSummary(args.sessionId, args.window.end, committed.summary);
+    await persistSessionCalorieSummary(args.sessionId, committed.summary);
   } finally {
     inFlight.delete(args.sessionId);
   }

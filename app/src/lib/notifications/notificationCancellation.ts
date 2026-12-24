@@ -14,6 +14,7 @@ const LIVE_GUIDANCE_PREFIXES = [
   'training_stale:',
   'training_active:',
   'training_run:',
+  'training_finish:',
 ] as const;
 
 const LIVE_GUIDANCE_KEYS = new Set([

@@ -29,6 +29,10 @@ registerSessionForegroundHandler('guided', async (data) => {
   await runSessionForegroundLoop('guided', sessionId, delayMs, async () => {
     const { tickGuidedRestEndTimers } = await import('@/lib/training/guidedRestEndTimer');
     tickGuidedRestEndTimers();
+    // Not awaited: a slow read must not hold the rest-end tick.
+    void import('@/lib/training/idleSessionClose')
+      .then(({ tickIdleSessionClose }) => tickIdleSessionClose(sessionId))
+      .catch((e) => logger.warn('[GUIDED_FGS] idle check failed', e));
     if (data.needsLocation === true) {
       const { recordRunFix } = await import('@/lib/training/runSession');
       await recordRunFix(sessionId);

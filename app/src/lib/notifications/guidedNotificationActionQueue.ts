@@ -45,7 +45,12 @@ function buildQueueId(
 
 export function isGuidedTrainingActionData(data: unknown): boolean {
   const type = (data as { type?: string } | null)?.type;
-  return type === 'TRAINING_SET' || type === 'TRAINING_REST' || type === 'TRAINING_REMINDER';
+  return (
+    type === 'TRAINING_SET' ||
+    type === 'TRAINING_REST' ||
+    type === 'TRAINING_REMINDER' ||
+    type === 'TRAINING_FINISH'
+  );
 }
 
 export function isMedReminderActionData(data: unknown): boolean {

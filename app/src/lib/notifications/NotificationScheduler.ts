@@ -13,7 +13,11 @@ import {
   plannedNotificationExpectsNativeScheduledEntry,
 } from './notificationPlanTrigger';
 import { decideTrainingPromptPlan } from './trainingTimedPlan';
-import { trainingRunNotificationIdentifier } from './trainingNotificationKeys';
+import {
+  trainingFinishNotificationIdentifier,
+  trainingRunNotificationIdentifier,
+} from './trainingNotificationKeys';
+import { TRAINING_FINISH_CATEGORY_ID } from './trainingNotificationCategories';
 import { androidDateTrigger } from './androidNearTermTrigger';
 
 const PLAN_FINGERPRINT_KEY = '@reclaim/notifications/planFingerprint';
@@ -597,6 +601,29 @@ async function buildPlanFromIntents(): Promise<PlannedNotification[]> {
         channelId: 'training',
         categoryIdentifier: 'TRAINING_REMINDER',
         identifier: `reclaim-training-stale-${d.sessionId}`,
+      });
+      continue;
+    }
+
+    // TRAINING_FINISH: "Finish workout?" after the last logged set (Finish / Still training).
+    if (d?.type === 'TRAINING_FINISH' && typeof d.sessionId === 'string' && d.scheduledAt) {
+      const fireAt = new Date(d.scheduledAt as string);
+      if (!(fireAt.getTime() > now)) continue;
+      result.push({
+        logicalKey: key,
+        title: d.title ?? 'Finish workout?',
+        body: d.body ?? '',
+        data: {
+          type: 'TRAINING_FINISH',
+          sessionId: d.sessionId,
+          scheduledAt: d.scheduledAt,
+          issuedAt: d.issuedAt,
+          appTag: APP_TAG,
+        },
+        trigger: { date: fireAt } as any,
+        channelId: 'training',
+        categoryIdentifier: TRAINING_FINISH_CATEGORY_ID,
+        identifier: trainingFinishNotificationIdentifier(d.sessionId),
       });
       continue;
     }

@@ -6,6 +6,14 @@
 /** Production: treat an open session as stale after this many hours without recent set activity. */
 export const STALE_SESSION_HOURS = 5;
 
+/** An open lifting session closes itself this long after its last logged set (N-0077). */
+export const IDLE_CLOSE_MINUTES = 90;
+export const IDLE_CLOSE_MS = IDLE_CLOSE_MINUTES * 60 * 1000;
+
+/** "Finish workout?" arrives this long after the last logged set. */
+export const FINISH_PROMPT_MINUTES = 20;
+export const FINISH_PROMPT_MS = FINISH_PROMPT_MINUTES * 60 * 1000;
+
 /**
  * Resolves the stale-session threshold in ms.
  * Production: STALE_SESSION_HOURS.

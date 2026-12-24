@@ -41,8 +41,10 @@ export async function syncOfflineQueue(): Promise<{
     const errors: string[] = [];
 
     // Sort by timestamp to maintain order
+    // A close carries its last set's time, so at equal times the close goes last.
     const sortedQueue = [...queue].sort((a, b) =>
-      new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+      new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime() ||
+      Number(a.type === 'finalizeSession') - Number(b.type === 'finalizeSession')
     );
 
     const remaining: OfflineOperation[] = [];
@@ -245,18 +247,11 @@ async function syncOperation(operation: OfflineOperation): Promise<SyncResult> {
       }
       return 'success';
 
-    case 'finalizeSession':
-      await updateTrainingSession(operation.sessionId, {
-        endedAt: operation.payload.endedAt,
-        summary: operation.payload.summary,
-      });
-      try {
-        const { clearSessionPendingClose } = await import('@/lib/training/closeTrainingSession');
-        await clearSessionPendingClose(operation.sessionId);
-      } catch {
-        // non-blocking
-      }
+    case 'finalizeSession': {
+      const { replayQueuedClose } = await import('@/lib/training/closeTrainingSession');
+      await replayQueuedClose(operation);
       return 'success';
+    }
 
     default:
       throw new Error(`Unknown operation type: ${(operation as any).type}`);

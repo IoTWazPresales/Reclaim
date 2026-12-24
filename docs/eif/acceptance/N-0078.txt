@@ -1,0 +1,7 @@
+Training history loads with 3 retries and backoff; the last good seed is persisted in the local read cache and used when the fetch fails.
+No fetch and no cache: nothing is planned from baseline; the user sees "Couldn't load your training history" with Retry and can start with the previous prescription for each exercise.
+No exercise with any logged positive load is prescribed 0 kg or loadRequiresConfirmation.
+An exercise with every planned set logged in an open session whose last set is older than 5 h counts as finished at its last set time; the session on screen never counts.
+On opening Training the order is auto-close, then history load, then plan; a test shows a plan cannot be frozen from a seed read before the auto-close.
+Regression fixture from the real 7-22 Dec rows, all closed: bench 107.5x5, row 70x6, OHP 75x6, lat pulldown 75x10, barbell curl 25x13, shrugs 16x15; same result with 21 and 22 Dec open and stale.
+Gates: focused tests, typecheck 0; v1-v5 replay fixtures byte-identical.

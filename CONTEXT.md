@@ -1,3 +1,7 @@
+## 2026-12-24 - Workouts close by themselves (N-0077)
+
+A lifting session closes 90 minutes after its last logged set (its start when nothing was logged), through `closeTrainingSession` with `ended_at` = that set. `lib/training/idleSessionClose.ts` replaces the next-day auto-close and runs from the guided foreground-service loop, on app foreground and when Training opens. "Finish workout?" is an intent 20 minutes after the last set. A session with no logged set gets `summary.discarded` and is left out of History, the frozen week, performance history and Health Connect. Reopen is offered for the rest of the day. Runs keep the next-day rule.
+
 ## 2026-12-03 - Progression from real logged work (N-0076)
 
 New builds progress from what was actually lifted. A complete session at mixed loads is capacity evidence: the hardest set at the heaviest load that met its target sets the next load at RPE 8 (an unrated set above the prescription counts as all-out), never above that load, upward only; a set 1.5x above the previous best is ignored and flagged. All sets at one different load make that load the basis (external loads progress from it when every target was met). A logged load clears load confirmation. Training settings hold the user's dumbbell step and smallest barbell jump (defaults = previous increments). No change for exact-prescription sessions, frozen sessions or v1-v5 replays. Policy: docs/training/ROUTINE_AUDIT.md (N-0076); evidence: docs/training/recovery/evidence/progression-logged-work-20261203.md.

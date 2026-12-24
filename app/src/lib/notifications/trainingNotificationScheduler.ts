@@ -12,6 +12,7 @@
  * - `training_now:{sessionId}`  — immediate prompt (set / rest started)
  * - `training_at:{sessionId}`   — absolute wall-clock trigger (rest end)
  * - `training_stale:{sessionId}` — "still open?" safety net
+ * - `training_finish:{sessionId}` — "Finish workout?" after the last set
  *
  * OS identifiers: now and at use **separate** ids so arming rest-end cannot
  * cancel the live rest tile. Stale already had its own id.
@@ -23,6 +24,8 @@ import {
   LEGACY_TRAINING_INTENT_PREFIXES,
   trainingActiveIntentKey,
   trainingActiveNotificationIdentifier,
+  trainingFinishIntentKey,
+  trainingFinishNotificationIdentifier,
   trainingNowIntentKey,
   trainingNowNotificationIdentifier,
   trainingStaleIntentKey,
@@ -36,6 +39,7 @@ export {
   trainingNowIntentKey,
   trainingTimedIntentKey,
   trainingStaleIntentKey,
+  trainingFinishIntentKey,
   trainingActiveIntentKey,
   trainingNotificationIdentifier,
   trainingNowNotificationIdentifier,
@@ -246,6 +250,37 @@ export async function markTrainingTimedPromptFired(sessionId: string, delivered:
 }
 
 /**
+ * "Finish workout?" at an absolute time after the last logged set. Every new set replaces it,
+ * so it only reaches the user when logging has stopped. A tile already on screen is dismissed.
+ */
+export async function scheduleTrainingFinishPrompt(
+  sessionId: string,
+  fireAtMs: number,
+  options?: ScheduleOptions,
+): Promise<string> {
+  const key = trainingFinishIntentKey(sessionId);
+  await setIntent(key, {
+    type: 'TRAINING_FINISH',
+    sessionId,
+    title: 'Finish workout?',
+    body: 'No set logged for a while. Finish saves what you logged.',
+    scheduledAt: new Date(fireAtMs).toISOString(),
+    issuedAt: new Date().toISOString(),
+  });
+  await dismissPresentedNotification(trainingFinishNotificationIdentifier(sessionId));
+  if (!options?.deferReconcile) {
+    await reconcileNotifications();
+  }
+  return key;
+}
+
+/** Drop the finish prompt. The caller reconciles. */
+async function clearTrainingFinishPrompt(sessionId: string): Promise<void> {
+  await clearIntent(trainingFinishIntentKey(sessionId));
+  await dismissPresentedNotification(trainingFinishNotificationIdentifier(sessionId));
+}
+
+/**
  * Clear set/rest prompt slots only — keeps `training_stale` armed until close succeeds.
  * Does NOT stop guided-session FGS.
  */
@@ -263,6 +298,7 @@ export async function clearTrainingPromptIntentsForSession(
   await clearIntent(trainingTimedIntentKey(sessionId));
   await clearIntent(trainingActiveIntentKey(sessionId));
   await clearIntent(`training_run:${sessionId}`);
+  await clearTrainingFinishPrompt(sessionId);
   for (const prefix of LEGACY_TRAINING_INTENT_PREFIXES) {
     await clearIntentsByPrefix(`${prefix}${sessionId}:`);
   }
@@ -354,6 +390,7 @@ export async function clearStaleTrainingIntentsIfNoActiveSession(): Promise<void
     await clearIntentsByPrefix('training_at:');
     await clearIntentsByPrefix('training_stale:');
     await clearIntentsByPrefix('training_active:');
+    await clearIntentsByPrefix('training_finish:');
     for (const prefix of LEGACY_TRAINING_INTENT_PREFIXES) {
       await clearIntentsByPrefix(prefix);
     }

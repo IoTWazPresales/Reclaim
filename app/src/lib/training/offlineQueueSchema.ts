@@ -39,6 +39,8 @@ export type OfflineOperation = RetryMeta & (
         weight: number;
         reps: number;
         rpe?: number;
+        /** When the set was done. Older queued rows only have `timestamp`. */
+        completedAt?: string;
       };
       timestamp: string;
     }
