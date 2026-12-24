@@ -92,13 +92,12 @@ export function useStartupGateState({
   const canMountApp = routeTarget === 'app' && phase === 'ready';
 
   const splashMessage = useMemo(() => {
-    if (authLoading) return 'Checking sign-in...';
     if (!fontsReady) return 'Loading fonts...';
     if (session && onboardStatus === 'unknown') return 'Loading...';
     if (phase === 'disclaimer') return disclaimerNeeded ? 'Before you start...' : 'Loading...';
     if (phase === 'notifications') return 'Almost ready...';
     return 'Loading...';
-  }, [authLoading, fontsReady, session, onboardStatus, phase, disclaimerNeeded]);
+  }, [fontsReady, session, onboardStatus, phase, disclaimerNeeded]);
 
   const snapshot: StartupGateSnapshot = {
     phase,

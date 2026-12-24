@@ -2,6 +2,7 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { refreshSafeFetch } from './authRefreshFetch';
 import { assertAuthIdentityMayPersist, getPrivacyOperationOwner, PrivacyIdentityChangedError } from './privacyOperation';
 
 // ✅ Always pull from process.env for Expo (EAS builds use these automatically)
@@ -42,10 +43,16 @@ function belongsToDeletedAccount(value: string): boolean {
   }
 }
 
+/** Never the value: it holds the tokens. The logger imports this client, so it cannot be used here. */
+function reportStorageProblem(step: string, error: unknown): void {
+  if (__DEV__) console.warn(`[auth] ${step} failed`, error instanceof Error ? error.message : 'unknown');
+}
+
 async function getFallbackItem(key: string) {
   try {
     return await AsyncStorage.getItem(`${FALLBACK_PREFIX}${key}`);
-  } catch {
+  } catch (error) {
+    reportStorageProblem('fallback read', error);
     return null;
   }
 }
@@ -53,16 +60,16 @@ async function getFallbackItem(key: string) {
 async function setFallbackItem(key: string, value: string) {
   try {
     await AsyncStorage.setItem(`${FALLBACK_PREFIX}${key}`, value);
-  } catch {
-    // ignore
+  } catch (error) {
+    reportStorageProblem('fallback write', error);
   }
 }
 
 async function removeFallbackItem(key: string) {
   try {
     await AsyncStorage.removeItem(`${FALLBACK_PREFIX}${key}`);
-  } catch {
-    // ignore
+  } catch (error) {
+    reportStorageProblem('fallback remove', error);
   }
 }
 
@@ -75,7 +82,7 @@ const storage = {
         return key === AUTH_STORAGE_KEY && belongsToDeletedAccount(secureValue) ? null : secureValue;
       }
     } catch (error) {
-      // Silent fail - logger might not be ready yet
+      reportStorageProblem('secure read', error);
     }
     const fallback = await getFallbackItem(key);
     return key === AUTH_STORAGE_KEY && fallback && belongsToDeletedAccount(fallback) ? null : fallback;
@@ -88,8 +95,8 @@ const storage = {
       await setFallbackItem(key, value);
       try {
         await SecureStore.deleteItemAsync(key);
-      } catch {
-        // ignore
+      } catch (error) {
+        reportStorageProblem('secure remove', error);
       }
       return;
     }
@@ -97,7 +104,7 @@ const storage = {
       await SecureStore.setItemAsync(key, value);
       await removeFallbackItem(key);
     } catch (error) {
-      // Silent fail - logger might not be ready yet
+      reportStorageProblem('secure write', error);
       await setFallbackItem(key, value);
     }
   }),
@@ -105,7 +112,7 @@ const storage = {
     try {
       await SecureStore.deleteItemAsync(key);
     } catch (error) {
-      // Silent fail - logger might not be ready yet
+      reportStorageProblem('secure remove', error);
     }
     await removeFallbackItem(key);
   }),
@@ -117,6 +124,7 @@ export const supabase = createClient(
   SUPABASE_URL || 'https://placeholder.supabase.co',
   SUPABASE_ANON_KEY || 'placeholder-key',
   {
+  global: { fetch: refreshSafeFetch },
   auth: {
     storageKey: AUTH_STORAGE_KEY,
     // mobile-friendly PKCE flow prevents redirect issues

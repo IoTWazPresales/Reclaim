@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
-import { supabase, isDeletedAccount } from '@/lib/supabase';
-import { getSession, refreshIfNeeded } from '@/lib/authSessionService';
+import { supabase, isDeletedAccount, readPersistedSession } from '@/lib/supabase';
+import { refreshIfNeeded } from '@/lib/authSessionService';
 import { logger } from '@/lib/logger';
 import { ensureProfile } from '@/lib/api';
 
@@ -27,7 +27,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const initialRevision = authRevision;
       try {
-        const loaded = await getSession();
+        // From this phone only. An expired token is refreshed below, after the app is open.
+        const loaded = await readPersistedSession();
         if (initialRevision !== authRevision) return;
         const s = loaded?.user && isDeletedAccount(loaded.user.id) ? null : loaded;
 
@@ -59,7 +60,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Subscribe to auth state changes
     const { data: sub } = supabase.auth.onAuthStateChange(async (event, s) => {
       if (!mounted) return;
-      authRevision += 1;
+      const revision = ++authRevision;
+      if (event === 'INITIAL_SESSION' && !s) {
+        // Also sent when the first refresh got no answer. Signed out only when the saved sign-in is gone.
+        s = await readPersistedSession();
+        if (!mounted || revision !== authRevision) return;
+      }
       if (s?.user && isDeletedAccount(s.user.id)) s = null;
       logger.debug('[AUTH_TRUTH] onAuthStateChange event=', event, 'session=', s ? 'present' : 'null');
       setSession(s ?? null);

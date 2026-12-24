@@ -9,11 +9,12 @@ const m = vi.hoisted(() => ({
 vi.mock('react-native', () => ({ AppState: { addEventListener: () => ({ remove: vi.fn() }) } }));
 vi.mock('@/lib/supabase', () => ({
   isDeletedAccount: (id: string) => m.deleted.has(id),
+  readPersistedSession: m.getSession,
   supabase: { auth: { onAuthStateChange: (fn: typeof m.callback) => {
     m.callback = fn; return { data: { subscription: { unsubscribe: vi.fn() } } };
   } } },
 }));
-vi.mock('@/lib/authSessionService', () => ({ getSession: m.getSession, refreshIfNeeded: m.refresh }));
+vi.mock('@/lib/authSessionService', () => ({ refreshIfNeeded: m.refresh }));
 vi.mock('@/lib/api', () => ({ ensureProfile: m.ensure }));
 vi.mock('@/lib/logger', () => ({ logger: { debug: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 import { AuthProvider, useAuth } from '../AuthProvider';
