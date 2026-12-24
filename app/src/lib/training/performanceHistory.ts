@@ -1,5 +1,6 @@
 import catalog from './catalog/exercises.v1.json';
 import { getExerciseLoadingProfile } from './exerciseLoadingProfile';
+import { getStaleSessionThresholdMs } from './sessionUiConstants';
 import type { Exercise, ExercisePerformance, PlannedSet, PrescriptionContext } from './types';
 
 export const PERFORMANCE_HISTORY_SOURCE = 'training_session_items.performed.sets' as const;
@@ -36,10 +37,34 @@ function validSets(sets: ExercisePerformance['sets']): boolean {
       (set.rpe == null || (Number.isFinite(set.rpe) && set.rpe >= 1 && set.rpe <= 10)));
 }
 
+export type HistoryProjectionOptions = {
+  nowMs: number;
+  /** The session on screen never counts as finished. */
+  activeSessionId?: string | null;
+};
+
+/**
+ * N-0078: last set time per open session that has been silent for the stale threshold (5 h).
+ * Its fully logged exercises are finished work, whether or not the session was closed.
+ */
+function settledOpenSessions(items: PerformanceHistoryItem[], options?: HistoryProjectionOptions): Set<string> {
+  if (!options) return new Set();
+  const lastSetMs = new Map<string, number>();
+  for (const item of items) {
+    if (item.training_sessions?.ended_at || !item.session_id || item.session_id === options.activeSessionId) continue;
+    for (const set of Array.isArray(item.performed?.sets) ? item.performed.sets : []) {
+      const at = Date.parse(set?.completedAt ?? '');
+      if (Number.isFinite(at)) lastSetMs.set(item.session_id, Math.max(at, lastSetMs.get(item.session_id) ?? at));
+    }
+  }
+  return new Set([...lastSetMs].filter(([, at]) => options.nowMs - at > getStaleSessionThresholdMs()).map(([id]) => id));
+}
+
 /** Read projection only. Rejected recent work stays in the timeline as a streak barrier. */
-export function completedPerformanceHistory(items: PerformanceHistoryItem[], limit: number): Record<string, ExercisePerformance[]> {
+export function completedPerformanceHistory(items: PerformanceHistoryItem[], limit: number, options?: HistoryProjectionOptions): Record<string, ExercisePerformance[]> {
   const result: Record<string, ExercisePerformance[]> = {};
   if (!Number.isInteger(limit) || limit < 1) throw new Error('Invalid history session limit');
+  const settled = settledOpenSessions(items, options);
   for (const item of items) {
     const exercise = (catalog as Exercise[]).find(entry => entry.id === item.exercise_id);
     const session = item.training_sessions;
@@ -51,8 +76,12 @@ export function completedPerformanceHistory(items: PerformanceHistoryItem[], lim
     const indices = planned.map(set => set.setIndex);
     const reasons: string[] = [];
     if (planned.length !== (item.planned?.sets?.length ?? 0) || sets.length !== (item.performed?.sets?.length ?? 0)) reasons.push('malformed_set_entries');
-    const ended = Number.isFinite(Date.parse(session.ended_at ?? '')) &&
-      Number.isFinite(Date.parse(session.started_at)) && Date.parse(session.ended_at!) >= Date.parse(session.started_at);
+    // An open, settled session: this exercise finished at its own last set.
+    const endedAt = session.ended_at ?? (settled.has(item.session_id) && indices.length > 0 && validSets(sets) &&
+      indices.every(index => sets.some(set => set.setIndex === index))
+      ? new Date(Math.max(...sets.map(set => Date.parse(set.completedAt)))).toISOString() : null);
+    const ended = Number.isFinite(Date.parse(endedAt ?? '')) &&
+      Number.isFinite(Date.parse(session.started_at)) && Date.parse(endedAt!) >= Date.parse(session.started_at);
     if (!ended) reasons.push('session_unfinished');
     if (item.skipped !== false) reasons.push('exercise_skipped_or_unknown');
     if (!item.id || !item.session_id) reasons.push('missing_identity');
@@ -61,7 +90,7 @@ export function completedPerformanceHistory(items: PerformanceHistoryItem[], lim
     if (!validSets(sets) || sets.length !== indices.length ||
         !indices.every(index => sets.some(set => set.setIndex === index))) reasons.push('incomplete_or_invalid_sets');
     if (sets.some(set => Date.parse(set.completedAt) < Date.parse(session.started_at!) ||
-        (ended && Date.parse(set.completedAt) > Date.parse(session.ended_at!)))) reasons.push('completion_outside_session');
+        (ended && Date.parse(set.completedAt) > Date.parse(endedAt!)))) reasons.push('completion_outside_session');
     const incomplete = reasons.length > 0;
     if (profile.prescriptionType !== 'reps') reasons.push('unsupported_prescription_unit');
     if (profile.loadDisplayMode === 'assisted_bodyweight' || profile.loadDisplayMode === 'unspecified') reasons.push('unsupported_load_mode');
@@ -100,7 +129,12 @@ export function completedPerformanceHistory(items: PerformanceHistoryItem[], lim
       }
       sessions.add(entry.evidence!.sessionId);
       return true;
-    }).slice(0, limit);
+    });
+    // N-0078: a logged load older than the window is kept, so the exercise is never asked for a load again.
+    const recent = result[id].slice(0, limit);
+    const hasLoad = (entry: ExercisePerformance) => entry.sets.some(set => set.weight > 0);
+    const older = recent.some(hasLoad) ? undefined : result[id].slice(limit).find(hasLoad);
+    result[id] = older ? [...recent, older] : recent;
   }
   return result;
 }

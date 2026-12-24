@@ -1,7 +1,7 @@
 import { programDayInput, weeklyProgrammeSummary } from '@/lib/training/programmeProjection';
 import { programmeWeekProposal } from '@/lib/training/programmeWeekProposal';
 // Training Screen - Main entry point for training module
-import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef, useSyncExternalStore } from 'react';
 import { View, ScrollView, Alert, AppState } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import {
@@ -49,6 +49,7 @@ import {
   getTrainingSession,
   getTrainingProfile,
   getFrozenProgramDayItems,
+  getPreviousPrescriptions,
   logTrainingEvent,
   getActiveProgramInstance,
   getProgramDays,
@@ -97,6 +98,14 @@ import {
   type IdleClosedSession,
 } from '@/lib/training/idleSessionClose';
 import { syncSessionActivity } from '@/lib/training/sessionActivityStore';
+import {
+  closedSinceLaunch,
+  noteSessionClosed,
+  sessionCloseCount,
+  subscribeSessionClosed,
+} from '@/lib/training/sessionCloseSignal';
+import { historyToken, trainingPlanGate, type TokenedSeed } from '@/lib/training/trainingPlanGate';
+import { repeatPreviousPrescriptions, type PreviousPrescription } from '@/lib/training/previousPrescription';
 import { getUserSettings, type GuidedPrepSeconds } from '@/lib/userSettings';
 import { formatLocalDateYYYYMMDD } from '@/lib/training/dateUtils';
 import {
@@ -335,15 +344,35 @@ export default function TrainingScreen() {
     refetchOnWindowFocus: false,
   });
 
-  // Session invalidation (completion, notification actions and offline replay) changes
-  // this key too; a completed session cannot leave a five-minute-old progression seed.
-  const lastPerfSeedQ = useQuery({
-    queryKey: ['training:perfSeed', session?.user?.id, activeProgramQ.data?.id, sessionsQ.dataUpdatedAt],
-    queryFn: () => loadTrainingPerformanceSeed(),
-    enabled: !!session?.user?.id,
+  // N-0078 order: idle close, then history, then plan. The token changes with every session-list
+  // refresh and every close, and history is read only after the idle close for that token.
+  const closeCount = useSyncExternalStore(subscribeSessionClosed, sessionCloseCount, sessionCloseCount);
+  const planToken = historyToken(sessionsQ.dataUpdatedAt, closeCount);
+  /** Token for which the idle-close pass finished. */
+  const [idleCloseDoneFor, setIdleCloseDoneFor] = useState<string | null>(null);
+  const userId = session?.user?.id;
+  const lastPerfSeedQ = useQuery<TokenedSeed>({
+    queryKey: ['training:perfSeed', userId, activeProgramQ.data?.id, planToken],
+    queryFn: async () => ({
+      token: planToken,
+      seed: await loadTrainingPerformanceSeed(undefined, { activeSessionId: activeSessionIdRef.current }),
+    }),
+    // Nothing is planned while a session is on screen; closing it changes the token.
+    enabled: !!userId && idleCloseDoneFor === planToken && !activeSessionId,
     staleTime: 0,
-    retry: false,
+    retry: false, // The loader retries and falls back to the saved history itself.
+    // Keeps the week on screen during a refresh. The gate below refuses to freeze from it.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === userId ? previous : undefined,
   });
+  /** Set when the user chose to repeat their last prescriptions because history is unavailable. */
+  const [previousPrescriptions, setPreviousPrescriptions] = useState<Record<string, PreviousPrescription> | null>(null);
+  const [loadingPrevious, setLoadingPrevious] = useState(false);
+  const historyGate = trainingPlanGate({ token: planToken, closedFor: idleCloseDoneFor, read: lastPerfSeedQ.data });
+  const planGate = historyGate === 'history_unavailable' && previousPrescriptions ? 'ready' : historyGate;
+  const refetchHistory = lastPerfSeedQ.refetch;
+  const planningSeed = lastPerfSeedQ.data?.seed;
+  const canShowPlans = planningSeed != null && (planningSeed.status !== 'unavailable' || previousPrescriptions != null);
 
   const userSettingsQ = useQuery({
     queryKey: ['user:settings'],
@@ -420,6 +449,14 @@ export default function TrainingScreen() {
     const sessions = (sessionsQ.data as any[]) ?? [];
     if (!sessionsQ.data) {
       setPendingCloseReady(false);
+      if (sessionsQ.isError) {
+        // No session list at all: the pass works from its own read or the local records.
+        runIdleClosePass()
+          .catch((e) => logger.warn('[TrainingScreen] idle close failed', e))
+          .finally(() => {
+            if (!cancelled) setIdleCloseDoneFor(planToken);
+          });
+      }
       return () => {
         cancelled = true;
       };
@@ -431,6 +468,8 @@ export default function TrainingScreen() {
     (async () => {
       const next = new Set<string>();
       for (const id of openIds) {
+        // Closed by this app while the list was still the old one.
+        if (closedSinceLaunch(id)) next.add(id);
         try {
           if (await hasPendingClose(id)) next.add(id);
         } catch (e) {
@@ -449,15 +488,19 @@ export default function TrainingScreen() {
       if (!cancelled) {
         setPendingCloseIds(next);
         setPendingCloseReady(true);
+        setIdleCloseDoneFor(planToken);
       }
     })().catch((e) => {
       logger.warn('[TrainingScreen] open-session check failed', e);
-      if (!cancelled) setPendingCloseReady(true);
+      if (!cancelled) {
+        setPendingCloseReady(true);
+        setIdleCloseDoneFor(planToken);
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [sessionsQ.data, qc]);
+  }, [sessionsQ.data, sessionsQ.isError, planToken]);
 
   // Idle closes also happen from the foreground-service tick and on app foreground.
   useEffect(() => {
@@ -577,9 +620,18 @@ export default function TrainingScreen() {
     }));
   }, [programDaysFourWeekQ.data]);
 
+  const repeatPrevious = useCallback(
+    (plan: SessionPlan): SessionPlan =>
+      planningSeed?.status === 'unavailable' && previousPrescriptions
+        ? repeatPreviousPrescriptions(plan, previousPrescriptions)
+        : plan,
+    [planningSeed?.status, previousPrescriptions],
+  );
+
   const weekSessionVolume = useMemo(() => {
     const program = activeProgramQ.data;
-    if (!program || programDaysWeekForUI.length === 0) {
+    // Without history nothing is planned: baselines would undo earned progression.
+    if (!program || programDaysWeekForUI.length === 0 || !canShowPlans) {
       return {
         weeklySetsLine: null as string | null,
         summaryEntries: undefined as Parameters<typeof weeklyProgrammeSummary>[0] | undefined,
@@ -589,7 +641,7 @@ export default function TrainingScreen() {
     }
     const snapshot = withProfileLastPerformance(
       program.profile_snapshot as TrainingProfileSnapshot,
-      lastPerfSeedQ.data,
+      planningSeed,
     );
     const orderedDays = [...programDaysWeekForUI].sort((a: any, b: any) =>
       String(a.date).localeCompare(String(b.date)),
@@ -600,7 +652,7 @@ export default function TrainingScreen() {
     for (const day of orderedDays) {
       if (!weeks.has(day.week_index)) weeks.set(day.week_index, programmeWeekProposal(program.plan, day.week_index, snapshot, { adaptiveTrainingEnabled }));
       const proposal = weeks.get(day.week_index)?.get(day.day_index) ?? buildProgramDaySession(programDayInput(day, program.plan), snapshot, { adaptiveTrainingEnabled });
-      plansByDate.set(String(day.date), proposal);
+      plansByDate.set(String(day.date), repeatPrevious(proposal));
     }
     const summaryEntries = frozenWeekQ.isSuccess ? orderedDays.map(day => ({
       proposal: plansByDate.get(String(day.date))!, frozen: frozenWeekQ.data?.[day.id],
@@ -611,24 +663,63 @@ export default function TrainingScreen() {
       muscleSessionCounts,
       plansByDate,
     };
-  }, [activeProgramQ.data, programDaysWeekForUI, lastPerfSeedQ.data, adaptiveTrainingEnabled, frozenWeekQ.data, frozenWeekQ.isSuccess]);
+  }, [activeProgramQ.data, programDaysWeekForUI, planningSeed, canShowPlans, repeatPrevious, adaptiveTrainingEnabled, frozenWeekQ.data, frozenWeekQ.isSuccess]);
 
   const buildPlanForProgramDay = useCallback(
     (programDay: any) => {
       const program = activeProgramQ.data;
-      if (!program) return null;
+      if (!program || !canShowPlans) return null;
       const dated = programDay as { date?: string };
       const cached = dated.date ? weekSessionVolume.plansByDate.get(String(dated.date)) : undefined;
       if (cached) return cached;
       const snapshot = withProfileLastPerformance(
         program.profile_snapshot as TrainingProfileSnapshot,
-        lastPerfSeedQ.data,
+        planningSeed,
       );
-      return programmeWeekProposal(program.plan, programDay.week_index, snapshot, { adaptiveTrainingEnabled }).get(programDay.day_index)
-        ?? buildProgramDaySession(programDayInput(programDay, program.plan), snapshot, { adaptiveTrainingEnabled });
+      return repeatPrevious(programmeWeekProposal(program.plan, programDay.week_index, snapshot, { adaptiveTrainingEnabled }).get(programDay.day_index)
+        ?? buildProgramDaySession(programDayInput(programDay, program.plan), snapshot, { adaptiveTrainingEnabled }));
     },
-    [activeProgramQ.data, lastPerfSeedQ.data, weekSessionVolume, adaptiveTrainingEnabled],
+    [activeProgramQ.data, planningSeed, canShowPlans, repeatPrevious, weekSessionVolume, adaptiveTrainingEnabled],
   );
+
+  /**
+   * Day the user asked to preview. The preview opens once the plan may be frozen, and is rebuilt
+   * if a session closes while it is open.
+   */
+  const [previewDay, setPreviewDay] = useState<any | null>(null);
+  const [pendingPlanToken, setPendingPlanToken] = useState<string | null>(null);
+  const openPreview = useCallback((programDay: any) => {
+    setSelectedProgramDay(programDay);
+    setPreviewDay(programDay);
+  }, []);
+  const closePreview = useCallback(() => {
+    setShowPreview(false);
+    setPendingPlan(null);
+    setPreviewDay(null);
+  }, []);
+  useEffect(() => {
+    if (!previewDay || planGate !== 'ready') return;
+    const plan = buildPlanForProgramDay(previewDay);
+    if (!plan) return;
+    setPendingPlan(plan);
+    setPendingPlanToken(planToken);
+    setShowPreview(true);
+    // One build per request and per history read; other inputs do not replace an open preview.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewDay, planGate, planToken]);
+
+  const handleUsePreviousPrescriptions = useCallback(async () => {
+    setLoadingPrevious(true);
+    try {
+      setPreviousPrescriptions(await getPreviousPrescriptions());
+    } catch (e) {
+      logger.warn('[TrainingScreen] previous prescriptions unavailable', e);
+      // Nothing is guessed: every loaded exercise asks for its weight.
+      setPreviousPrescriptions({});
+    } finally {
+      setLoadingPrevious(false);
+    }
+  }, []);
 
   // Sync offline queue on mount
   useEffect(() => {
@@ -771,8 +862,7 @@ export default function TrainingScreen() {
       return { sessionId, plan };
     },
     onSuccess: (data, variables) => {
-      setShowPreview(false);
-      setPendingPlan(null);
+      closePreview();
       setSelectedProgramDay(null);
       qc.invalidateQueries({ queryKey: ['training:sessions'] });
       qc.invalidateQueries({ queryKey: ['training:frozenWeek'] });
@@ -820,7 +910,7 @@ export default function TrainingScreen() {
           ? 'No connection to the server. Check Wi‑Fi/mobile data and try again. A watch “tap to start” alert without Done buttons is not a real session — ignore it and retry from the phone.'
           : (error?.message || 'Something went wrong. Check your connection and try again.'),
         [
-          { text: 'OK', style: 'cancel', onPress: () => { setShowPreview(false); setPendingPlan(null); } },
+          { text: 'OK', style: 'cancel', onPress: closePreview },
           {
             text: 'Try again',
             onPress: () => {
@@ -855,12 +945,8 @@ export default function TrainingScreen() {
                 await qc.invalidateQueries({ queryKey: ['training:sessions'] });
                 await qc.invalidateQueries({ queryKey: ['training:frozenWeek'] });
                 await qc.invalidateQueries({ queryKey: ['training:sessions:analytics'] });
-                // Now allow preview to proceed
-                setSelectedProgramDay(programDay);
-                const plan = buildPlanForProgramDay(programDay);
-                if (!plan) return;
-                setPendingPlan(plan);
-                setShowPreview(true);
+                // The preview opens once history has been read again with that session closed.
+                openPreview(programDay);
               } catch (error: any) {
                 logger.warn('Failed to end active session', error);
                 Alert.alert('Error', 'Failed to end active session. Please try again.');
@@ -886,12 +972,8 @@ export default function TrainingScreen() {
                   await qc.invalidateQueries({ queryKey: ['training:session', activeId] });
                   setActiveSessionId(null);
 
-                  // Now allow preview to proceed
-                  setSelectedProgramDay(programDay);
-                  const plan = buildPlanForProgramDay(programDay);
-                  if (!plan) return;
-                  setPendingPlan(plan);
-                  setShowPreview(true);
+                  noteSessionClosed(activeId);
+                  openPreview(programDay);
                 } catch (error: any) {
                   logger.error('Failed to cancel & delete active session', error);
                   Alert.alert('Error', error?.message || 'Failed to cancel and delete session. Please try again.');
@@ -903,18 +985,20 @@ export default function TrainingScreen() {
         return;
       }
 
-      setSelectedProgramDay(programDay);
-
-      const program = activeProgramQ.data;
-      if (!program) return;
-
-      const plan = buildPlanForProgramDay(programDay);
-      if (!plan) return;
-
-      setPendingPlan(plan);
-      setShowPreview(true);
+      openPreview(programDay);
+      if (planGate === 'history_unavailable') {
+        Alert.alert(
+          'Couldn\'t load your training history',
+          'Retry, or repeat the last prescription for each exercise.',
+          [
+            { text: 'Cancel', style: 'cancel', onPress: closePreview },
+            { text: 'Use my last prescriptions', onPress: () => void handleUsePreviousPrescriptions() },
+            { text: 'Retry', onPress: () => void refetchHistory() },
+          ],
+        );
+      }
     },
-    [buildPlanForProgramDay, inProgressSession, qc, session?.user?.id],
+    [openPreview, closePreview, inProgressSession, qc, planGate, handleUsePreviousPrescriptions, refetchHistory],
   );
 
   /** N-0075 A4: run (or re-run) the guided preflight shown in Session Preview. */
@@ -966,6 +1050,11 @@ export default function TrainingScreen() {
     let handedToMutation = false;
     try {
     if (!pendingPlan || !selectedProgramDay) return;
+    if (planGate !== 'ready' || pendingPlanToken !== planToken) {
+      // Built before the latest close or history read: rebuild instead of freezing it.
+      setPreviewDay({ ...selectedProgramDay });
+      return;
+    }
     try { assertStartableProgramme(pendingPlan); } catch (error) {
       Alert.alert('Programme needs review', error instanceof Error ? error.message : 'Review training setup before starting.');
       return;
@@ -1056,6 +1145,7 @@ export default function TrainingScreen() {
       setShowPreview(false);
       setShowGuidedPrep(true);
       logger.debug('[GUIDED_START] guided prep countdown opening', { prepSeconds, prepSessionId });
+      setPreviewDay(null);
       startSessionMutation.mutate({
         plan: pendingPlan,
         programDay: selectedProgramDay,
@@ -1068,6 +1158,7 @@ export default function TrainingScreen() {
       return;
     }
 
+    setPreviewDay(null);
     startSessionMutation.mutate({
       plan: pendingPlan,
       programDay: selectedProgramDay,
@@ -1137,7 +1228,7 @@ export default function TrainingScreen() {
       if (__DEV__) logger.debug('[TrainingScreen] next programme proposal unavailable', error);
       return null;
     }
-  }, [programDaysFourWeekQ.data, activeProgramQ.data, lastPerfSeedQ.data, weekSessionVolume, adaptiveTrainingEnabled, buildPlanForProgramDay]);
+  }, [programDaysFourWeekQ.data, activeProgramQ.data, weekSessionVolume, buildPlanForProgramDay]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1174,8 +1265,7 @@ export default function TrainingScreen() {
             const openId = activeSessionIdRef.current ?? (inProgressSession?.id ? String(inProgressSession.id) : null);
             if (openId) dismissedResumeSessionIdRef.current = openId;
             setActiveSessionId(null);
-            setShowPreview(false);
-            setPendingPlan(null);
+            closePreview();
             staleProgramInvalidatedRef.current = null;
             qc.removeQueries({ queryKey: ['training:profile'] });
             qc.removeQueries({ queryKey: ['training:activeProgram'] });
@@ -1479,6 +1569,47 @@ export default function TrainingScreen() {
                       </Button>
                     </View>
                   ))}
+                </InformationalCard>
+              </View>
+            ) : null}
+            {historyGate === 'history_unavailable' && !previousPrescriptions && !inProgressSession ? (
+              <View style={{ marginBottom: appTheme.spacing.lg }}>
+                <ActionCard marginBottom={0}>
+                  <FeatureCardHeader icon="cloud-off-outline" title="Couldn't load your training history" />
+                  <Text style={{ marginTop: appTheme.spacing.sm, color: theme.colors.onSurfaceVariant }}>
+                    Your next weights depend on it, so no session has been planned. Retry, or repeat the last
+                    prescription for each exercise.
+                  </Text>
+                  <Button
+                    mode="contained"
+                    onPress={() => void refetchHistory()}
+                    loading={lastPerfSeedQ.isFetching}
+                    disabled={lastPerfSeedQ.isFetching || loadingPrevious}
+                    buttonColor={theme.colors.primary}
+                    textColor={theme.colors.onPrimary}
+                    style={[primaryCapsule.style, { marginTop: appTheme.spacing.md }]}
+                    contentStyle={primaryCapsule.contentStyle}
+                    labelStyle={[primaryCapsule.labelStyle, { color: theme.colors.onPrimary }]}
+                  >
+                    Retry
+                  </Button>
+                  <Button
+                    mode="text"
+                    onPress={() => void handleUsePreviousPrescriptions()}
+                    loading={loadingPrevious}
+                    disabled={lastPerfSeedQ.isFetching || loadingPrevious}
+                    style={{ marginTop: appTheme.spacing.xs }}
+                  >
+                    Use my last prescriptions
+                  </Button>
+                </ActionCard>
+              </View>
+            ) : previewDay && !showPreview && planGate === 'waiting' ? (
+              <View style={{ marginBottom: appTheme.spacing.lg }}>
+                <InformationalCard marginBottom={0} style={utilitySurface}>
+                  <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                    Loading your training history…
+                  </Text>
                 </InformationalCard>
               </View>
             ) : null}
@@ -1826,15 +1957,12 @@ export default function TrainingScreen() {
         weeklySetsLine={weekSessionVolume.weeklySetsLine}
         onConfirm={() => void handleConfirmSession()}
         onStartInNormal={() => void handleConfirmSession({ startInNormal: true })}
-        startDisabled={startInFlight || startSessionMutation.isPending}
+        startDisabled={startInFlight || startSessionMutation.isPending || planGate !== 'ready' || pendingPlanToken !== planToken}
         guidedPreflight={sessionMode === 'guided' ? guidedPreflight : null}
         preflightRunning={preflightRunning}
         onPreflightFix={(fix) => void handlePreflightFix(fix)}
         onSnoozeExactAlarm={() => void handleSnoozeExactAlarm()}
-        onCancel={() => {
-          setShowPreview(false);
-          setPendingPlan(null);
-        }}
+        onCancel={closePreview}
       />
 
       {/* Guided prep countdown - gives time to lock phone before first-set notification */}

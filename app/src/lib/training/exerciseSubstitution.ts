@@ -5,6 +5,7 @@ import { getExerciseLoadingProfile } from './exerciseLoadingProfile';
 import { evaluateExerciseEligibility } from './exerciseEligibility';
 import { isQualifiedPerformance } from './performanceHistory';
 import { requiresLoadConfirmation } from './loadConfirmation';
+import { lastLoggedLoad } from './progression';
 import type { Exercise, ExercisePriority, MovementIntent, TrainingProfileSnapshot, UserState } from './types';
 
 /** Current saved restrictions/preferences, not an older programme/session snapshot. */
@@ -78,7 +79,7 @@ export function prescribeReplacement(item: TrainingSessionItemRow, replacement: 
   const plannedReps = inherit ? item.planned.sets[0].targetReps : getExerciseTargetReps(replacement, repRange);
   const resolved = suggestPrescription({ exercise: replacement, plannedReps, priority, repRange,
     goalWeights: profile.goals, userState, plannedSetCount: item.planned.sets.length });
-  const hasHistory = !!resolved.progression || isQualifiedPerformance(replacement, profile.lastSessionPerformance?.[replacement.id]) &&
+  const hasHistory = !!resolved.progression || lastLoggedLoad(replacement, userState) > 0 || isQualifiedPerformance(replacement, profile.lastSessionPerformance?.[replacement.id]) &&
     profile.performanceHistory?.status === 'available' && profile.performanceHistory.requestedExerciseIds.includes(replacement.id);
   // N-0074 (A3): zero on an added-bodyweight lift is bodyweight; its own evidence may prescribe added kg.
   const bodyweight = loading.loadDisplayMode === 'bodyweight' || loading.loadDisplayMode === 'added_bodyweight' && !hasBaseline && !hasHistory;

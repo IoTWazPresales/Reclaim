@@ -22,6 +22,7 @@ import {
   flushBufferedSessionWrites,
 } from '@/lib/training/sessionWriteBuffer';
 import { clearSessionActivity } from '@/lib/training/sessionActivityStore';
+import { noteSessionClosed } from '@/lib/training/sessionCloseSignal';
 import { withQueuedSets } from '@/lib/training/queuedSetMerge';
 import { logger } from '@/lib/logger';
 import {
@@ -431,6 +432,7 @@ export async function closeTrainingSession(
     });
   }
   await forgetSessionActivity(input.sessionId);
+  noteSessionClosed(input.sessionId);
 
   try {
     if (wroteOnline) {
@@ -504,6 +506,7 @@ export async function replayQueuedClose(operation: {
   }
   await updateTrainingSession(sessionId, { endedAt: payload.endedAt, summary });
   await clearSessionPendingClose(sessionId);
+  noteSessionClosed(sessionId);
   try {
     await clearTrainingIntentsForSession(sessionId);
   } catch (e) {

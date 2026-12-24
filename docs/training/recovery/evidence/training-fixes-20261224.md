@@ -14,3 +14,13 @@ Baseline: `8c90320` (origin = local). Branch `fix/training-confident-ux`. The ph
 - Footer: from the last set of the second-to-last exercise, Finish is the filled button and states the unlogged sets.
 
 Gates: full 1783 passed / 1 skipped (4 shards), types 0, dual-path 31/31, catalogue 357/0, wrapper 3. The history select with `discarded:summary->>discarded` was accepted by the live API (HTTP 200, anonymous, no rows). Not verified on a device.
+
+## N-0078 Progression cannot be reset or blocked
+
+- History loads with 3 retries (400, 1200, 3000 ms). A good full read is stored in the local read cache and used when all attempts fail. No fetch and no cache: no plan is made from the baseline. Training shows "Couldn't load your training history" with Retry, and "Use my last prescriptions" repeats each exercise's previous prescription.
+- An exercise with any logged positive load in its own unit is never prescribed 0 kg or "confirm the load". A load recorded per side is not reused as a total, and a history whose latest and recent entries disagree is not read.
+- In an open session whose last set is older than 5 h, an exercise with every planned set logged counts as finished at its last set. The session on screen never counts.
+- Order on opening Training: idle close, then history, then plan. The plan carries a history token (which includes the number of closes since launch). Start refuses a plan whose token is older than the current one.
+- Regression fixture from the 7-22 Dec rows, both with every session closed and with 21 and 22 Dec open: bench 107.5x5, row 70x6, OHP 75x6, lat pulldown 75x10, barbell curl 25x13, shrugs 16x15.
+
+Gates: full 1800 passed / 1 skipped (4 shards), types 0, dual-path 31/31, catalogue 357/0, wrapper 3; frozen v1-v5 replays unchanged. Not verified on a device.

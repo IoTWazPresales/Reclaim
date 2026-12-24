@@ -26,6 +26,7 @@ import {
 } from '@/lib/training/closeTrainingSession';
 import { dequeueSessionClose, loadOfflineQueue } from '@/lib/training/offlineQueue';
 import { withQueuedSets } from '@/lib/training/queuedSetMerge';
+import { noteSessionOpenAgain } from '@/lib/training/sessionCloseSignal';
 import { getPerformedSetsFromItem } from '@/lib/training/sessionWorkAuthority';
 import {
   clearSessionActivity,
@@ -350,6 +351,7 @@ export async function reopenIdleClosedSession(sessionId: string, nowMs: number =
   } else {
     await reopenTrainingSession(sessionId);
   }
+  noteSessionOpenAgain(sessionId);
   if (row) {
     await noteSessionReopened(
       sessionId,

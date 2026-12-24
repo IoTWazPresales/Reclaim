@@ -10,6 +10,8 @@ Durable resume file. Next session: start at the first unfinished node below. Do 
 
 ## Resume pointer
 
+- **N-0078 progression cannot be reset or blocked, 2026-12-24:** history with retries and a stored last good copy, no baseline plan when history is missing, no 0 kg after a logged load, finished exercises in stale open sessions count, plan order close -> history -> plan. December regression fixture gives the expected six prescriptions with sessions closed or open. Full 1800 pass, types 0, dual 31, catalogue 357. Device checks pending. [Evidence](../training/recovery/evidence/training-fixes-20261224.md). Next: N-0079.
+
 - **N-0077 workouts close properly, 2026-12-24:** idle close at 90 min after the last logged set through `closeTrainingSession` (foreground-service tick, foreground, Training open), "Finish workout?" intent at 20 min, zero-set sessions discarded, Reopen for the rest of the day, offline close replay. Full 1783 pass, types 0, dual 31, catalogue 357. Device checks pending. [Evidence](../training/recovery/evidence/training-fixes-20261224.md). Next: N-0078 to N-0083 in order (one package, one build).
 
 - **N-0076 progression from real logged work (Package B), 2026-12-03:** complete mixed-load sessions are capacity evidence (governing set = hardest set at the heaviest load that met target; unrated above-prescription set = RIR 0; RPE 8 load at target reps, capped at that load; upward only; 1.5x outlier guard flagged in `decisionTrace.capacityEvidence`); uniform different load becomes the basis (external loads: heavier + targets met = success); load confirmation cleared by the most common logged load; per-user dumbbell step and smallest barbell jump in Training settings. All B fixtures match (bench 102.5x5, Wed follower 95x8, t-bar 57.5x7, curl 27.5x12, crunch 30, calf 105, uniform 100x6, typo flagged); v1-v5 replay identical. Gates: types 0, full 1,769 passed/1 skipped/221 files, dual 31. [Evidence](../training/recovery/evidence/progression-logged-work-20261203.md). Phone checks queued (HUMAN_CHECKS). Preview APK: see evidence doc.
@@ -885,3 +887,5 @@ Durable resume file. Next session: start at the first unfinished node below. Do 
 - `2026-12-24T14:46:37Z` run `R20261224CLOSE` — node.add N-0083 “Data repair, gates and EAS preview build” class=feature risk=R3
 - `2026-12-24T14:46:41Z` run `R20261224CLOSE` — node.patch N-0083 exact acceptance criteria from docs/eif/acceptance/N-0083.txt
 - `2026-12-24T14:46:45Z` run `R20261224CLOSE` — node.lease.acquire N-0077 lease acquired
+- `2026-12-24T15:06:23Z` run `R20261224CLOSE` — evidence.add EV-0076 for N-0077 @ b51639f9aa903c1be6ed2b3b6f09a6aff3e320c3 (docs/training/recovery/evidence/training-fixes-20261224.md)
+- `2026-12-24T15:06:27Z` run `R20261224CLOSE` — node.lease.acquire N-0078 lease acquired

@@ -13,10 +13,18 @@ import { getLastExercisePerformance, getLastExercisePerformances, getRecentExerc
 function query(pages: Array<{ data: unknown; error: unknown }>) {
   const q: any = {};
   for (const key of ['select', 'in', 'eq', 'not', 'order']) q[key] = vi.fn(() => q);
-  q.range = vi.fn().mockImplementation(async () => pages.shift() ?? { data: [], error: null });
+  // The last page repeats when it is an error, so every retry (N-0078) fails the same way.
+  let last: { data: unknown; error: unknown } = { data: [], error: null };
+  q.range = vi.fn().mockImplementation(async () => {
+    const page = pages.shift();
+    if (page) last = page;
+    return page ?? (last.error || last.data === null ? last : { data: [], error: null });
+  });
   mocks.from.mockReturnValue(q);
   return q;
 }
+/** Same number of tries as the app, without the waits. */
+const quick = { retryDelaysMs: [0, 0, 0] };
 const profile = { goals: { build_muscle: 1, build_strength: 0, lose_fat: 0, get_fitter: 0 }, equipment_access: ['barbell'] };
 beforeEach(() => { vi.clearAllMocks(); mocks.getUser.mockResolvedValue({ data: { user: { id: 'test-user' } }, error: null }); });
 
@@ -26,7 +34,7 @@ describe('production API and seed boundary', () => {
     item.autoregulation_adjustments = { '2': { weight: 55, reps: 7 } };
     const before = structuredClone(item);
     const q = query([{ data: [item], error: null }]);
-    const seed = await loadTrainingPerformanceSeed(['barbell_bench_press']);
+    const seed = await loadTrainingPerformanceSeed(['barbell_bench_press'], quick);
     expect(q.select).toHaveBeenCalledWith(expect.stringContaining('autoregulation_adjustments'));
     expect(seed.lastSessionPerformance.barbell_bench_press.prescription).toMatchObject({
       adjusted: true, sets: [{ setIndex: 1, targetReps: 8, suggestedWeight: 60 }, { setIndex: 2, targetReps: 8, suggestedWeight: 60 }, { setIndex: 3, targetReps: 8, suggestedWeight: 60 }],
@@ -39,7 +47,7 @@ describe('production API and seed boundary', () => {
     expect(outside).toBeTruthy();
     const item = historyItem(outside.id);
     const q = query([{ data: [item], error: null }]);
-    const seed = await loadTrainingPerformanceSeed();
+    const seed = await loadTrainingPerformanceSeed(undefined, quick);
     expect(seed.status).toBe('available');
     expect(seed.requestedExerciseIds).toContain(outside.id);
     expect(seed.lastSessionPerformance[outside.id].exerciseId).toBe(outside.id);
@@ -54,6 +62,7 @@ describe('production API and seed boundary', () => {
   it('keeps unfinished latest work instead of an older completed success in both batch APIs', async () => {
     const unfinished = historyItem('barbell_bench_press', '2026-10-02');
     unfinished.training_sessions!.ended_at = null;
+    unfinished.performed!.sets!.pop(); // N-0078: fully logged work in an old open session counts as finished.
     const rows = [historyItem(), unfinished];
     query([{ data: rows, error: null }]);
     const recent = await getRecentExercisePerformances(['barbell_bench_press']);
@@ -71,13 +80,13 @@ describe('production API and seed boundary', () => {
     expect((await getRecentExercisePerformances(['barbell_bench_press'])).barbell_bench_press[0].date).toContain('2026-10-03');
     expect(q.range.mock.calls).toEqual([[0, 499], [500, 999]]);
     query([{ data: page, error: null }, { data: null, error: { message: 'offline' } }]);
-    const seed = await loadTrainingPerformanceSeed(['barbell_bench_press']);
+    const seed = await loadTrainingPerformanceSeed(['barbell_bench_press'], quick);
     expect(seed).toMatchObject({ status: 'unavailable', lastSessionPerformance: {}, recentSessionPerformance: {} });
   });
 
   it('distinguishes absent from failed reads and clears stale snapshot evidence in both cases', async () => {
     query([{ data: [prescribedHistoryItem()], error: null }]);
-    const old = withTrainingPerformanceSeed(profile, await loadTrainingPerformanceSeed(['barbell_bench_press']));
+    const old = withTrainingPerformanceSeed(profile, await loadTrainingPerformanceSeed(['barbell_bench_press'], quick));
     const bench = getExerciseById('barbell_bench_press')!;
     expect(deriveProgressionDecision(bench, { ...old, experienceLevel: 'intermediate' }, [6, 8])).not.toBeNull();
     for (const [response, status] of [
@@ -86,7 +95,7 @@ describe('production API and seed boundary', () => {
       [{ data: null, error: null }, 'unavailable'],
     ] as const) {
       query([response]);
-      const seed = await loadTrainingPerformanceSeed(['barbell_bench_press']);
+      const seed = await loadTrainingPerformanceSeed(['barbell_bench_press'], quick);
       expect(seed.status).toBe(status);
       const merged = withTrainingPerformanceSeed(old, seed);
       expect(merged.lastSessionPerformance).toEqual({});
@@ -98,17 +107,17 @@ describe('production API and seed boundary', () => {
 
   it('keeps failure explicit in the map-only compatibility export too', async () => {
     query([{ data: null, error: { message: 'offline' } }]);
-    await expect(loadLastSessionPerformanceSeed()).rejects.toThrow('history unavailable');
+    await expect(loadLastSessionPerformanceSeed(quick)).rejects.toThrow('history unavailable');
     query([{ data: [], error: null }]);
-    expect(await loadLastSessionPerformanceSeed()).toEqual({});
+    expect(await loadLastSessionPerformanceSeed(quick)).toEqual({});
     query([{ data: [historyItem()], error: null }]);
-    expect((await loadLastSessionPerformanceSeed()).barbell_bench_press.evidence?.status).toBe('qualified');
+    expect((await loadLastSessionPerformanceSeed(quick)).barbell_bench_press.evidence?.status).toBe('qualified');
   });
 
   it('propagates authentication failure and treats an empty requested set as absent without querying', async () => {
     mocks.getUser.mockResolvedValue({ data: { user: null }, error: null });
-    expect((await loadTrainingPerformanceSeed(['barbell_bench_press'])).status).toBe('unavailable');
-    expect((await loadTrainingPerformanceSeed([])).status).toBe('missing');
+    expect((await loadTrainingPerformanceSeed(['barbell_bench_press'], quick)).status).toBe('unavailable');
+    expect((await loadTrainingPerformanceSeed([], quick)).status).toBe('missing');
     expect(mocks.from).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,5 @@
 // src/lib/supabase.ts
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type Session } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { assertAuthIdentityMayPersist, getPrivacyOperationOwner, PrivacyIdentityChangedError } from './privacyOperation';
@@ -129,6 +129,23 @@ export const supabase = createClient(
   },
   }
 );
+
+/**
+ * The saved sign-in, read from this device only. It never refreshes the token and never touches
+ * the network, so it answers when offline and after the access token has expired.
+ * A deleted account reads as signed out (the storage layer checks).
+ */
+export async function readPersistedSession(): Promise<Session | null> {
+  const raw = await storage.getItem(AUTH_STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    const session = JSON.parse(raw) as Partial<Session> | null;
+    return session?.user?.id && session.refresh_token ? (session as Session) : null;
+  } catch (error) {
+    if (__DEV__) console.warn('[auth] unreadable persisted session', error);
+    return null;
+  }
+}
 
 /** Only call AFTER the server confirms auth-user deletion. Never for ordinary logout.
  * Invalidate the deleted identity before touching fallible disk I/O. The public SDK

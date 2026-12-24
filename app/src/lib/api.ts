@@ -2618,6 +2618,7 @@ export async function getRecentExercisePerformances(
   exerciseIds: string[],
   // N-0074: same rows are fetched at any depth; the limit is applied in the projection.
   sessionsPerExercise = HISTORY_SESSIONS_PER_EXERCISE,
+  options?: { activeSessionId?: string | null },
 ): Promise<Record<string, import('./training/types').ExercisePerformance[]>> {
   const user = await requireUser();
   if (exerciseIds.length === 0) return {};
@@ -2638,7 +2639,27 @@ export async function getRecentExercisePerformances(
       .filter((row) => row.training_sessions?.discarded !== 'true'));
     if (data.length < pageSize) break;
   }
-  return completedPerformanceHistory(items, sessionsPerExercise);
+  return completedPerformanceHistory(items, sessionsPerExercise, { nowMs: Date.now(), activeSessionId: options?.activeSessionId });
+}
+
+/** The newest stored prescription per exercise. Used to start when performance history cannot be read. */
+export async function getPreviousPrescriptions(): Promise<Record<string, import('./training/previousPrescription').PreviousPrescription>> {
+  const user = await requireUser();
+  const { data, error } = await supabase
+    .from('training_session_items')
+    .select('exercise_id, planned, performed, training_sessions!inner(user_id, started_at)')
+    .eq('training_sessions.user_id', user.id)
+    .not('training_sessions.started_at', 'is', null)
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) throw new Error(error.message);
+  const result: Record<string, import('./training/previousPrescription').PreviousPrescription> = {};
+  for (const row of data ?? []) {
+    const sets = Array.isArray(row.planned?.sets) ? row.planned.sets : [];
+    if (result[row.exercise_id] || sets.length === 0) continue;
+    result[row.exercise_id] = { sets, performed: Array.isArray(row.performed?.sets) ? row.performed.sets : [] };
+  }
+  return result;
 }
 
 /** Started snapshots for a mixed historical/future week; never regenerate their sets. */

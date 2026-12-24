@@ -64,15 +64,19 @@ describe('safe exercise-specific substitution', () => {
     expect(() => prescribeReplacement(source, ex('dumbbell_bench_press'), profile)).toThrow('Work already recorded');
     expect(JSON.stringify(source)).toBe(before);
   });
-  it('uses qualified own history but never partial, wrong-unit or unavailable history', () => {
+  it('uses qualified own history, repeats a load from partial work, never wrong-unit or unavailable history', () => {
     const id = 'dumbbell_bench_press';
     const recent = completedPerformanceHistory([historyItem(id, '2026-10-01', 8, 20)], 3);
     const p = { ...profile, performanceHistory: { source: PERFORMANCE_HISTORY_SOURCE, status: 'available' as const, requestedExerciseIds: [id] }, lastSessionPerformance: { [id]: recent[id][0] }, recentSessionPerformance: recent };
     expect(prescribeReplacement(item(), ex(id), p).sets[0].suggestedWeight).toBeGreaterThan(0);
+    // N-0078: partial work earns no progression, but the load that was lifted is not asked for again.
+    const partial = { ...recent[id][0], sessionComplete: false };
+    expect(prescribeReplacement(item(), ex(id), { ...p, lastSessionPerformance: { [id]: partial }, recentSessionPerformance: { [id]: [partial] } }).sets[0])
+      .toMatchObject({ suggestedWeight: 20 });
+    const wrongUnit = { ...recent[id][0], evidence: { ...recent[id][0].evidence!, loadDisplayMode: 'total_bar' as const } };
     for (const invalid of [
       { ...p, performanceHistory: { ...p.performanceHistory, status: 'unavailable' as const } },
-      { ...p, lastSessionPerformance: { [id]: { ...recent[id][0], sessionComplete: false } } },
-      { ...p, lastSessionPerformance: { [id]: { ...recent[id][0], evidence: { ...recent[id][0].evidence!, loadDisplayMode: 'total_bar' as const } } } },
+      { ...p, lastSessionPerformance: { [id]: wrongUnit }, recentSessionPerformance: { [id]: [wrongUnit] } },
     ]) expect(prescribeReplacement(item(), ex(id), invalid).decisionTrace.loadCalibration).toBe('uncalibrated');
   });
   it('JSON reload preserves original frozen plan and canonical reader targets', () => {

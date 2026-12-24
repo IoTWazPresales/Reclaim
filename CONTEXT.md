@@ -1,3 +1,7 @@
+## 2026-12-24 - Progression survives failed reads and open sessions (N-0078)
+
+`loadTrainingPerformanceSeed` retries, keeps the last good read in the local cache and says when it has neither; `trainingPlanGate.ts` then stops planning and Training offers Retry or the previous prescriptions. `lastLoggedLoad` (progression.ts) stops a 0 kg / confirm-load prescription after any logged load. `performanceHistory.ts` counts a fully logged exercise in an open session after 5 h, except the session on screen. `sessionCloseSignal.ts` puts closes into the plan's history token, so a plan cannot be started from a read made before the idle close.
+
 ## 2026-12-24 - Workouts close by themselves (N-0077)
 
 A lifting session closes 90 minutes after its last logged set (its start when nothing was logged), through `closeTrainingSession` with `ended_at` = that set. `lib/training/idleSessionClose.ts` replaces the next-day auto-close and runs from the guided foreground-service loop, on app foreground and when Training opens. "Finish workout?" is an intent 20 minutes after the last set. A session with no logged set gets `summary.discarded` and is left out of History, the frozen week, performance history and Health Connect. Reopen is offered for the rest of the day. Runs keep the next-day rule.

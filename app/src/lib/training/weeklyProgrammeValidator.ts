@@ -5,7 +5,7 @@ import { evaluateExerciseEligibility } from './exerciseEligibility';
 import { getExerciseLoadingProfile } from './exerciseLoadingProfile';
 import { isQualifiedPerformance, performanceHistorySignature, PERFORMANCE_HISTORY_SOURCE } from './performanceHistory';
 import { getPrimarySlotRoleTier, PrimarySlotRoleTier } from './exerciseSessionRole';
-import { epleyWorkingWeightCeiling, getWeightStep, deriveProgressionDecision, getRepRange, prescriptionContext, rirAwareE1RM, type ExposureContext } from './progression';
+import { epleyWorkingWeightCeiling, getWeightStep, deriveProgressionDecision, getRepRange, lastLoggedLoad, prescriptionContext, rirAwareE1RM, type ExposureContext } from './progression';
 import { weekdayName } from './exposureBenchmark';
 import { isNonLegTrainingTemplate } from './trainingMode';
 import { supportsWeeklyPolicy, usesCappedWeeklyPolicy, usesExposureDosePolicy, usesV5WeeklyPolicy } from './weeklyProgrammeTypes';
@@ -364,7 +364,7 @@ export function validateProgrammeWeek(declaration: ProgrammeWeekDeclaration, gen
           const consistentHistory = validHistoryStructure && (recent === undefined ||
             (Array.isArray(recent) && hasValidHistoryStructure(exercise, recent[0]) && same(performanceHistorySignature(history), performanceHistorySignature(recent[0]))));
           const qualifiedHistory = consistentHistory && isQualifiedPerformance(exercise, history);
-          const ownEvidence = ownBaseline || qualifiedHistory || !!nextPrescription;
+          const ownEvidence = ownBaseline || qualifiedHistory || !!nextPrescription || (consistentHistory && isUnqualifiedHistory(exercise, history) && lastLoggedLoad(exercise, profile) > 0);
           if (history !== undefined && index === 0) {
             if (!consistentHistory || (!qualifiedHistory && !isUnqualifiedHistory(exercise, history))) add('invalid_load_evidence', 'Exercise history has invalid numeric values, identity, qualification metadata or last/recent consistency.', { dayKey, exerciseId: exercise.id });
             else if (!qualifiedHistory && !ownBaseline) warning('history_evidence_unverified', 'Incomplete or unsupported history is a progression barrier, not qualified load evidence.', { dayKey, exerciseId: exercise.id });

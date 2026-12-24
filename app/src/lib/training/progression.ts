@@ -681,6 +681,30 @@ export function mostCommonLoggedLoad(sets: PerformedSetLike[]): number {
   return best;
 }
 
+/**
+ * N-0078: the load last logged for an exercise, whatever that session's qualification. It is not
+ * progression evidence; it only replaces "choose a load" for a lift that has been loaded before.
+ * A load recorded in another unit (total bar, per dumbbell) is never copied, and nothing is read
+ * from a history whose latest and recent entries disagree.
+ * Added-bodyweight work at 0 kg is a real choice, so there the latest logged session decides.
+ */
+export function lastLoggedLoad(exercise: Exercise, state: Pick<UserState, 'performanceHistory' | 'lastSessionPerformance' | 'recentSessionPerformance'>): number {
+  if (state.performanceHistory && state.performanceHistory.status !== 'available') return 0;
+  const last = state.lastSessionPerformance?.[exercise.id];
+  const recent = state.recentSessionPerformance?.[exercise.id];
+  if (recent && JSON.stringify(performanceHistorySignature(recent[0])) !== JSON.stringify(performanceHistorySignature(last))) return 0;
+  const entries = recent ?? (last ? [last] : []);
+  const mode = getExerciseLoadingProfile(exercise).loadDisplayMode;
+  if (mode === 'bodyweight') return 0;
+  for (const entry of entries) {
+    if (entry?.evidence?.loadUnit !== 'kg' || entry.evidence.loadDisplayMode !== mode) continue;
+    const sets = Array.isArray(entry.sets) ? entry.sets.filter(set => !!set && set.reps > 0) : [];
+    const load = mostCommonLoggedLoad(sets);
+    if (load > 0 || mode === 'added_bodyweight' && sets.length > 0) return load;
+  }
+  return 0;
+}
+
 function workingWeight(sets: PerformedSetLike[]): number {
   if (sets.length === 0) return 0;
   return Math.max(...sets.map((s) => s.weight));

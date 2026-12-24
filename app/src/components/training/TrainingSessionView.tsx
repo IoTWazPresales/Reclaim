@@ -1111,7 +1111,7 @@ function TrainingSessionView({
         const reasons = replacementEligibility(currentItem, newExercise, profile);
         if (reasons.length) throw new Error(reasons.join(' '));
         if (loggingInFlight.current.size || (await getTrainingSetLogs(currentItem.id)).length) throw new Error('Work already recorded or being saved.');
-        const seed = await loadTrainingPerformanceSeed([newExerciseId]);
+        const seed = await loadTrainingPerformanceSeed([newExerciseId], { activeSessionId: sessionId });
         if (seed.status === 'unavailable') throw new Error('Performance history unavailable.');
         nextPlanned = prescribeReplacement(currentItem, newExercise, withTrainingPerformanceSeed(profile, seed));
       } catch (error) {

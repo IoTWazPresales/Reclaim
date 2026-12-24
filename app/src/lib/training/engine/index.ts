@@ -14,6 +14,7 @@ import {
   getRepRange,
   followerLoadCopy,
   capacityTraceField,
+  lastLoggedLoad,
   type ExposureContext,
 } from '../progression';
 import { isQualifiedPerformance } from '../performanceHistory';
@@ -901,12 +902,17 @@ export function suggestPrescription(input: SuggestLoadingInput): import('../type
   const exposure = historical ? undefined : input.exposure;
   const decision = deriveProgressionDecision(exercise, userState, range, input.plannedSetCount, exposure);
   const reps = historical ? input.plannedReps : decision?.nextReps ?? input.plannedReps;
-  const weight = decision
+  const resolvedWeight = decision
     ? historical ? capAtExerciseEpleyCeiling(decision.nextWeight, exercise, userState, reps) : decision.nextWeight
     : initialLoading({ ...input, plannedReps: reps, exposure }, range);
+  // N-0078: a lift that has been loaded before is never prescribed 0 kg.
+  const repeatedLoad = !historical && !decision && resolvedWeight === 0 ? lastLoggedLoad(exercise, userState) : 0;
+  const weight = repeatedLoad || resolvedWeight;
   const repsPrescription = getExerciseLoadingProfile(exercise).prescriptionType === 'reps';
   return { reps, weight, ...(decision ? { progression: decision } : {}),
-    reason: explainAppliedProgression(exercise, userState, range, weight, reps, input.plannedSetCount, exposure),
+    reason: repeatedLoad > 0
+      ? `Repeats your last logged load, ${repeatedLoad}kg. There is no qualified session to progress from yet.`
+      : explainAppliedProgression(exercise, userState, range, weight, reps, input.plannedSetCount, exposure),
     ...(!historical && repsPrescription ? { prescriptionContext: prescriptionContext(range, exposure?.role) } : {}),
     ...(exposure?.role === 'hypertrophy' && exposure.benchmark ? { loadFollows: followerLoadCopy(exercise, exposure.benchmark) } : {}),
   };
