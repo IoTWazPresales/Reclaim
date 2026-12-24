@@ -1,5 +1,9 @@
 # Awaiting visual approval — PRG-20260917T222550
 
+## N-0077 to N-0082 training fixes, 1.0.6 (2026-12-24): UNABLE_TO_VERIFY renders
+
+No renders: no device or running emulator was connected, so `await-approval` was not run. Visible changes to approve or reject on the phone: finish prompt and Reopen card, "Check your rest alerts" card, small "Saved offline" line in place of the offline card, About showing version and commit, no "Checking sign-in..." on the splash. [Phone checks](../training/recovery/evidence/training-fixes-20261224-phone-checks.md).
+
 ## N-0072 policy v4 exposures and split preference (2026-11-05)
 
 Wrapper `await-approval` under `R20261104SPLIT` for `.eif/audit/N-0072/renders` (six release-build renders from source `407bb27`; [receipt](../../.eif/audit/N-0072/renders/result.md)). Approve or reject: (1) Session Preview collapses weight confirmations into one named block and hides codes/ids/source paths; (2) weekly region line counts each exercise once per region; (3) setup Weekly split row (Auto / Full body / Upper-Lower, shown only where a policy exists) and its one-line note; (4) new-build doses as shown in the setup dry run. Saved programmes are unchanged; no Save on the operator account. Web beta alias redeployed from merge `c4e13cf` (deployment `kiuocudv7k`).

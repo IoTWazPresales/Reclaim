@@ -1,3 +1,7 @@
+## 2026-12-24 - Opens offline, version 1.0.6, sessions repaired (N-0081 to N-0083)
+
+`AuthProvider` starts from the session stored on the phone and refreshes it in the background; `authRefreshFetch.ts` keeps the sign-in unless the server calls the refresh token invalid. Version and runtime are 1.0.6; `android/` is outside git and must be kept equal by hand (`nativeProjectVersion.test.ts`). About shows version and commit (`extra.gitSha`). Five December sessions that stayed open were repaired in the live database, old values in `summary.repair`.
+
 ## 2026-12-24 - One request per set, saved in the background (N-0080)
 
 `applySetCompletion` writes the set to the offline queue, sends the RPC `complete_training_set` in a per-session order (`sessionWriteQueue.ts`), then removes it from the queue. The screen and the next prompt do not wait. `offlineQueue.ts` is the only writer of the queue and changes it one step at a time. `getSessionUser()` (`lib/authUser.ts`) replaces `auth.getUser()` everywhere except `dataPrivacy.ts`. The active session query has no interval; `sessionQueryPatch.ts` keeps it current.

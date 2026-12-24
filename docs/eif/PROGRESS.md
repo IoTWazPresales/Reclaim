@@ -10,6 +10,8 @@ Durable resume file. Next session: start at the first unfinished node below. Do 
 
 ## Resume pointer
 
+- **N-0081 startup, N-0082 build 1.0.6, N-0083 data repair, 2026-12-24:** the app opens from the saved sign-in without the network and signs out only on an invalid refresh token; About and `app_launched` show version and commit; five left-open sessions repaired live, 21 and 22 Dec left open for the new build to close. [Evidence](../training/recovery/evidence/training-fixes-20261224.md). Next: preview build and the phone checks in HUMAN_CHECKS.
+
 - **N-0080 guided speed, 2026-12-24:** one RPC per set (applied live), rest starts before the save, 21 requests per set down to 3, no polling, offline queue cannot lose a set queued during a sync. [Evidence](../training/recovery/evidence/training-fixes-20261224.md). Next: N-0081 startup.
 
 - **N-0079 watch and phone alerts, 2026-12-24:** rest alert presents before any network read; Done from the watch schedules the next prompt before saving, with a journal so a retry saves the same set; permissions rechecked after every update; one `guided_rest_alert` log row per rest end. Full 1814 pass, types 0. Device checks pending. [Evidence](../training/recovery/evidence/training-fixes-20261224.md). Next: N-0080 (RPC `complete_training_set` is already applied live).
@@ -307,6 +309,12 @@ Durable resume file. Next session: start at the first unfinished node below. Do 
 | N-0075 | Session lifecycle: finish vs minimize, abandoned auto-close, double-start guard, guided preflight | in_progress; device checks pending | see evidence | recovery/evidence/session-lifecycle-20261203.md; .eif/audit/N-0075 | Phone checks (HUMAN_CHECKS) after the N-0076 preview APK |
 | N-0076 | Progression from real logged work: capacity evidence, uniform load, load confirmation, equipment steps | in_progress; phone checks pending | see evidence | recovery/evidence/progression-logged-work-20261203.md; .eif/audit/N-0076 | Phone check: next Monday bench 102.5x5 (HUMAN_CHECKS) |
 | N-0077 | Workouts close properly: idle close, finish prompt, discard, reopen | source done; device checks pending | see evidence | recovery/evidence/training-fixes-20261224.md |
+| N-0078 | Progression cannot be reset or blocked | source done; phone check pending | see evidence | recovery/evidence/training-fixes-20261224.md |
+| N-0079 | Watch and phone alerts | source done; device checks pending | see evidence | recovery/evidence/training-fixes-20261224.md |
+| N-0080 | Guided speed: one RPC per set | source done, RPC live; device checks pending | see evidence | recovery/evidence/training-fixes-20261224.md |
+| N-0081 | App opens straight in | source done; phone check pending | see evidence | recovery/evidence/training-fixes-20261224.md |
+| N-0082 | Identifiable builds, 1.0.6 | source done; phone check pending | see evidence | recovery/evidence/training-fixes-20261224.md |
+| N-0083 | Data repair and ship | five rows repaired live; build and phone checks pending | see evidence | recovery/evidence/training-fixes-20261224.md |
 | N-0001 | N1-source-discovery | complete | 652b92b | EV-0001 PHASE_2 | — |
 | N-0012 | N12-run-detection-harness | complete | 652b92b | EV-0001 PHASE_2 | — |
 | N-0002 | N2-goal-setter-sweep-vitest | complete | 2f9a70c | EV-0002 | — |
@@ -897,3 +905,5 @@ Durable resume file. Next session: start at the first unfinished node below. Do 
 - `2026-12-24T15:26:18Z` run `R20261224CLOSE` — node.lease.acquire N-0079 lease acquired
 - `2026-12-24T15:38:49Z` run `R20261224CLOSE` — evidence.add EV-0078 for N-0079 @ b2069f0dadeb59c92bc192ea300ece5e47bc6ac3 (docs/training/recovery/evidence/training-fixes-20261224.md)
 - `2026-12-24T15:38:54Z` run `R20261224CLOSE` — node.lease.acquire N-0080 lease acquired
+- `2026-12-24T15:58:41Z` run `R20261224CLOSE` — evidence.add EV-0079 for N-0080 @ b0bcbe436e062bb9e995a0976f9fb07d9959b80c (docs/training/recovery/evidence/training-fixes-20261224.md)
+- `2026-12-24T15:58:46Z` run `R20261224CLOSE` — node.lease.acquire N-0081 lease acquired

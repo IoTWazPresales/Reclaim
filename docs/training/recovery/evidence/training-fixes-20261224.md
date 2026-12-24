@@ -64,3 +64,35 @@ Also before: 3 requests every 3 s while a session was open, and one probe every 
 A set whose exercise was replaced before it reached the server (`TS409`) stays in the queue and is retried at the longest interval. It is not shown under the new exercise.
 
 Gates: 1828 passed / 1 skipped (4 shards; 3 of them in a rerun of `guidedTrainingNotificationActions.stale.test.ts` after its mock got the new function), types 0, dual-path 31/31, catalogue passed, wrapper 3. Replay fixtures v1-v5 untouched. Not verified on a device.
+
+## N-0081 App opens straight in
+
+- `AuthProvider` mounts from `readPersistedSession()`: this phone only, no refresh. The token is refreshed afterwards. supabase-js reports an empty first session when that refresh gets no answer; the saved sign-in then stands.
+- supabase-js also deletes the saved session on answers that say nothing about the token: rate limit, server error, a Wi-Fi login page. `authRefreshFetch.ts` turns those, and no answer within 15 s, into a network failure. Only a server answer that the refresh token or its session is invalid signs out. Explicit sign-out and the deleted-account guard are unchanged.
+- With onboarding marked complete locally, the route needs no remote call. "Checking sign-in..." is gone.
+- `offlineStartup.test.tsx` uses the real client: expired token with every request failing, and with a network that never answers, both reach the app route still signed in; 403 page, 429 and 500 keep the sign-in; `refresh_token_not_found` signs out.
+
+## N-0082 Identifiable builds
+
+- Version and runtimeVersion 1.0.6 in `app.config.ts`, `android/app/build.gradle` and `strings.xml`. versionCode stays 15: it is the value EAS holds remotely for this profile.
+- `android/` is uploaded to EAS but is not in git. `nativeProjectVersion.test.ts` checks this machine's copy: version, version code, runtime version, and `ExactAlarmModule.kt` / `ExactAlarmPackage.kt` equal to what the plugin generates.
+- `extra.gitSha` from `EAS_BUILD_GIT_COMMIT_HASH`; About shows `v1.0.6 (abc1234)`; `app_launched` logs `version` and `gitSha`.
+- EAS lists a finished preview build of `8c90320` from 4 Dec (`9ae3b8b3`). The phone ran older code, so that build was not installed.
+
+## N-0083 Data repair (live, 2026-12-24 16:04 UTC)
+
+Same method as 3 Dec. Old values are in `summary.repair`; sets, volume and records unchanged; calorie fields removed; `energyRereadPending` true.
+
+| Session | ended_at before | ended_at after | Minutes | kcal removed |
+|---|---|---|---|---|
+| `..._3fgmvhe` | 2026-12-07 16:21:41 | 2026-12-03 17:43:02 | 5723 -> 44 | 318.8 |
+| `..._nivjtjs` | 2026-12-10 16:29:05 | 2026-12-08 17:09:14 | 2876 -> 36 | 344.8 |
+| `..._s37w0on` | 2026-12-14 16:46:25 | 2026-12-10 17:36:06 | 5777 -> 66 | 1006.1 |
+| `..._l1nf9td` | 2026-12-15 17:21:46 | 2026-12-14 17:44:03 | 1466 -> 48 | 138.8 |
+| `..._ntkvu2o` | 2026-12-17 16:37:22 | 2026-12-15 18:06:36 | 2835 -> 45 | 302.2 |
+
+`training_1797870660856_9n2stuk` and `training_1797958623544_1pnzgrs` are open and untouched, as asked. `training_1796920155208_aiwcmff` (10 Dec, closed, no sets) was not on the list and was left.
+
+## Final gates before the build
+
+Full suite 1843 passed / 1 skipped (4 shards), types 0, dual-path 31/31, catalogue QA, wrapper 3. No device or emulator run.
