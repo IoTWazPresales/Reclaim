@@ -56,6 +56,7 @@ import {
   updateTrainingSession,
   deleteTrainingSession,
 } from '@/lib/api';
+import { readSessionWithLocalWork } from '@/lib/training/guidedSessionRead';
 import { replayTrainingOfflineQueueAndRefreshUI } from '@/lib/training/offlineSync';
 import { getQueueSize } from '@/lib/training/offlineQueue';
 import { clearBufferedSessionWrites } from '@/lib/training/sessionWriteBuffer';
@@ -420,13 +421,21 @@ export default function TrainingScreen() {
   // Get active session if exists
   const activeSessionQ = useQuery({
     queryKey: ['training:session', activeSessionId],
-    queryFn: () => (activeSessionId ? getTrainingSession(activeSessionId) : null),
+    queryFn: () => (activeSessionId ? readSessionWithLocalWork(activeSessionId) : null),
     enabled: !!activeSessionId,
     retry: false,
-    refetchInterval: activeSessionId ? 3000 : false,
-    refetchIntervalInBackground: false,
     staleTime: 2000,
   });
+
+  // No polling: every set, from the phone or the watch, patches this query. The server is read
+  // again when the app comes back to the foreground.
+  useEffect(() => {
+    if (!activeSessionId) return;
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void qc.invalidateQueries({ queryKey: ['training:session', activeSessionId] });
+    });
+    return () => sub.remove();
+  }, [activeSessionId, qc]);
 
   const activeSessionView = resolveActiveSessionViewState(activeSessionId, {
     status: activeSessionQ.status,

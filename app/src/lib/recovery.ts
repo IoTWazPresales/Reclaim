@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { supabase } from '@/lib/supabase';
+import { getSessionUser } from '@/lib/authUser';
 
 export type RecoveryStageId = 'foundation' | 'stabilize' | 'optimize' | 'thrive';
 
@@ -79,8 +79,7 @@ const DEFAULT_PROGRESS: StoredRecoveryProgress = {
 /** localData (SQLite) is canonical when a user id is available; AsyncStorage remains legacy read-through for compatibility. */
 async function persistRecoveryProgress(next: StoredRecoveryProgress): Promise<void> {
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (uid) {
       const { saveRecoveryProgressForUser } = await import('@/lib/localData/recoveryProgressRepository');
       await saveRecoveryProgressForUser(uid, next);
@@ -121,8 +120,7 @@ async function alignLegacyAsyncStorageWithCanonical(canonical: StoredRecoveryPro
 
 export async function getRecoveryProgress(): Promise<StoredRecoveryProgress> {
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (uid) {
       const { loadRecoveryProgressForUser, tryMigrateRecoveryFromAsyncStorage } = await import(
         '@/lib/localData/recoveryProgressRepository'

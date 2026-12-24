@@ -23,14 +23,18 @@ export type OfflineOperation = RetryMeta & (
       type: 'upsertItem';
       sessionId: string;
       itemId: string;
+      exerciseId?: string;
       payload: {
         skipped?: boolean;
         performed?: any;
+        /** The log row an edited set belongs to. */
+        setLogId?: string;
       };
       timestamp: string;
     }
   | {
       type: 'insertSetLog';
+      sessionId?: string;
       sessionItemId: string;
       exerciseId?: string;
       id: string;

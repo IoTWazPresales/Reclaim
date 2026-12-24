@@ -1,3 +1,4 @@
+import { getSessionUser } from '@/lib/authUser';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import {
@@ -9,9 +10,7 @@ import {
 const sessionIds = new Map<string, string>();
 
 async function requireUserId(): Promise<string> {
-  const { data, error } = await supabase.auth.getUser();
-  if (error) throw error;
-  const id = data.user?.id;
+  const id = (await getSessionUser())?.id;
   if (!id) throw new Error('Not signed in');
   return id;
 }

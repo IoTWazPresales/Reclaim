@@ -1,14 +1,22 @@
 // Training Offline Sync - Sync queued operations when network returns
+import NetInfo from '@react-native-community/netinfo';
 import { logger } from '../logger';
 import {
+  completeTrainingSet,
   createTrainingSession,
-  updateTrainingSession,
-  updateTrainingSessionItem,
-  logTrainingSet,
   logTrainingEvent,
+  updateTrainingSessionItem,
+  updateTrainingSetLog,
 } from '../api';
-import { loadOfflineQueue, saveOfflineQueue, isRetryReady, markRetryAttempt, type OfflineOperation } from './offlineQueue';
-import { mergePerformedSetsIntoSessionItemFromDb } from './trainingSetCompletionPersistence';
+import {
+  isRetryReady,
+  isSetBeingSent,
+  loadOfflineQueue,
+  markOperationAttempt,
+  removeSyncedOperation,
+  type OfflineOperation,
+} from './offlineQueue';
+import { mergePerformedSetsIntoSessionItemFromDb, type PerformedSetSnapshot } from './trainingSetCompletionPersistence';
 
 let syncOfflineQueueInFlight: Promise<{
   success: number;
@@ -47,39 +55,35 @@ export async function syncOfflineQueue(): Promise<{
       Number(a.type === 'finalizeSession') - Number(b.type === 'finalizeSession')
     );
 
-    const remaining: OfflineOperation[] = [];
-
+    // Each result is stored at once, so work queued during the sync is never overwritten.
     for (const operation of sortedQueue) {
-      if (!isRetryReady(operation)) {
-        remaining.push(operation);
-        continue;
-      }
+      if (!isRetryReady(operation)) continue;
+      if (operation.type === 'insertSetLog' && isSetBeingSent(operation.id)) continue;
 
       try {
         const result = await syncOperation(operation);
         if (result === 'blocked') {
-          remaining.push(markRetryAttempt(operation));
+          await markOperationAttempt(operation);
           continue;
         }
+        await removeSyncedOperation(operation);
         success++;
       } catch (error: any) {
         failed++;
         errors.push(`${operation.type}: ${error.message || 'Unknown error'}`);
         logger.warn('Failed to sync offline operation', { operation: operation.type, error });
-        remaining.push(markRetryAttempt(operation));
+        await markOperationAttempt(operation);
       }
     }
 
-    await saveOfflineQueue(remaining);
-
     // Log sync result
     if (success > 0 || failed > 0) {
-      await logTrainingEvent('training_sync_completed', {
+      logTrainingEvent('training_sync_completed', {
         success,
         failed,
         total: queue.length,
-      }).catch(() => {
-        // Ignore event logging failures
+      }).catch((e) => {
+        if (__DEV__) logger.debug('[TRAINING_QUEUE] sync event failed', e);
       });
     }
 
@@ -144,6 +148,18 @@ async function precheckExistsById(
   }
 }
 
+async function replayItemChange(operation: Extract<OfflineOperation, { type: 'upsertItem' }>): Promise<SyncResult> {
+  const { skipped, performed, setLogId } = operation.payload;
+  const sets = (performed?.sets ?? []) as PerformedSetSnapshot[];
+  if (skipped !== undefined) await updateTrainingSessionItem(operation.itemId, { skipped });
+  if (setLogId && sets.length === 1) {
+    const [{ weight, reps, rpe }] = sets;
+    await updateTrainingSetLog(setLogId, { weight, reps, rpe: rpe ?? null });
+  }
+  if (sets.length > 0) await mergePerformedSetsIntoSessionItemFromDb(operation.itemId, sets, operation.exerciseId);
+  return 'success';
+}
+
 async function syncOperation(operation: OfflineOperation): Promise<SyncResult> {
   switch (operation.type) {
     case 'createSession':
@@ -178,73 +194,22 @@ async function syncOperation(operation: OfflineOperation): Promise<SyncResult> {
       }
       return 'success';
 
+    // An edit. Merged, because the server may have sets logged after it was queued.
     case 'upsertItem':
-      await updateTrainingSessionItem(operation.itemId, {
-        skipped: operation.payload.skipped,
-        performed: operation.payload.performed,
-      });
-      return 'success';
+      return replayItemChange(operation);
 
+    // Safe to repeat: the server keeps the first row with this id.
     case 'insertSetLog':
-      {
-        const performedSlice = {
-          setIndex: operation.payload.setIndex,
-          weight: operation.payload.weight,
-          reps: operation.payload.reps,
-          rpe: operation.payload.rpe,
-          completedAt: operation.timestamp,
-        };
-        const precheck = await precheckExistsById(
-          operation,
-          'training_set_logs',
-          'id',
-          operation.id,
-        );
-        if (precheck === 'exists') {
-          try {
-            await mergePerformedSetsIntoSessionItemFromDb(operation.sessionItemId, [performedSlice], operation.exerciseId);
-          } catch (e) {
-            logger.warn('[OFFSYNC] merge performed after existing set log failed', e);
-            return 'blocked';
-          }
-          return 'success';
-        }
-        if (precheck === 'blocked') return 'blocked';
-        try {
-          await logTrainingSet({
-            id: operation.id,
-            sessionItemId: operation.sessionItemId,
-            exerciseId: operation.exerciseId,
-            setIndex: operation.payload.setIndex,
-            weight: operation.payload.weight,
-            reps: operation.payload.reps,
-            rpe: operation.payload.rpe,
-          });
-          try {
-            await mergePerformedSetsIntoSessionItemFromDb(operation.sessionItemId, [performedSlice], operation.exerciseId);
-          } catch (e) {
-            logger.warn('[OFFSYNC] merge performed after insertSetLog failed', e);
-            return 'blocked';
-          }
-        } catch (error: any) {
-          if (isUniqueViolation(error)) {
-            logger.warn('[OFFSYNC_IDEMP] duplicate insertSetLog treated as success', {
-              opId: operation.id,
-              opType: operation.type,
-              errorCode: error?.code,
-              errorMessage: error?.message,
-            });
-            try {
-              await mergePerformedSetsIntoSessionItemFromDb(operation.sessionItemId, [performedSlice], operation.exerciseId);
-            } catch (e) {
-              logger.warn('[OFFSYNC] merge performed after duplicate set log failed', e);
-              return 'blocked';
-            }
-            return 'success';
-          }
-          throw error;
-        }
-      }
+      await completeTrainingSet({
+        id: operation.id,
+        sessionItemId: operation.sessionItemId,
+        exerciseId: operation.exerciseId,
+        setIndex: operation.payload.setIndex,
+        weight: operation.payload.weight,
+        reps: operation.payload.reps,
+        rpe: operation.payload.rpe,
+        completedAt: operation.payload.completedAt ?? operation.timestamp,
+      });
       return 'success';
 
     case 'finalizeSession': {
@@ -277,29 +242,21 @@ function getOperationId(operation: OfflineOperation): string {
 }
 
 /**
- * Check if network is available (simple check)
+ * Whether the phone has a connection, from the system. It does not prove the server is reachable:
+ * a write that then fails stays in the offline queue.
  */
 export async function isNetworkAvailable(): Promise<boolean> {
   try {
-    // Try a lightweight Supabase query
-    const { supabase } = await import('../supabase');
-    const { error } = await supabase.from('training_sessions').select('id').limit(1);
-    // If no error or error is not a network error, assume network is available
-    if (!error) return true;
-    // PGRST301 = network error, but also check for other network-related errors
-    if (error.code === 'PGRST301' || error.message?.includes('network') || error.message?.includes('fetch')) {
-      return false;
-    }
-    // Other errors (like auth) don't mean network is down
-    return true;
-  } catch (error: any) {
-    // If we can't even make the request, assume offline
-    if (error?.message?.includes('network') || error?.message?.includes('fetch')) {
-      return false;
-    }
-    // Unknown error - assume online to avoid blocking
+    return (await NetInfo.fetch()).isConnected !== false;
+  } catch (e) {
+    logger.warn('[TRAINING_QUEUE] connection state unavailable, trying the server', e);
     return true;
   }
+}
+
+/** Calls back with the current state and on every change. */
+export function subscribeNetworkAvailable(listener: (available: boolean) => void): () => void {
+  return NetInfo.addEventListener((state) => listener(state.isConnected !== false));
 }
 
 export { invalidateQueriesAfterTrainingOfflineReplay } from '@/lib/sync/postReplayQueryInvalidation';

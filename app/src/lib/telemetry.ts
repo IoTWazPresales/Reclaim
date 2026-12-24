@@ -1,3 +1,4 @@
+import { getSessionUser } from '@/lib/authUser';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { sanitizeLogPayload } from './logSanitizer';
@@ -20,9 +21,7 @@ export async function logTelemetry(event: TelemetryEvent): Promise<void> {
       : [];
     const sanitizedProperties = tags.length > 0 ? { ...baseProps, _tags: tags } : baseProps;
     
-    const {
-      data: { user },
-    } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const user = await getSessionUser().catch(() => null);
 
     await supabase.from('app_logs').insert({
       user_id: user?.id ?? null,

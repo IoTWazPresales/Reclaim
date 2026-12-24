@@ -35,6 +35,13 @@ if (!process.env.EXPO_OS) {
 }
 
 // Native module mocks required for Node test environment.
+vi.mock('@react-native-community/netinfo', () => ({
+  default: {
+    fetch: vi.fn(async () => ({ isConnected: true, isInternetReachable: true })),
+    addEventListener: vi.fn(() => () => undefined),
+  },
+}));
+
 vi.mock('expo-secure-store', () => ({
   getItemAsync: vi.fn(async () => null),
   setItemAsync: vi.fn(async () => undefined),

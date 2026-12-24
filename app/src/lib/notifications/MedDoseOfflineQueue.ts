@@ -13,7 +13,7 @@ import {
 } from '@/lib/localData/smallModuleMirrors';
 import { initializeLocalDatabase } from '@/lib/localData/database';
 import { logger } from '@/lib/logger';
-import { supabase } from '@/lib/supabase';
+import { getSessionUser } from '@/lib/authUser';
 
 const QUEUE_KEY = '@reclaim/notifications/medDoseQueue';
 const TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -49,8 +49,7 @@ async function alignMedDoseLegacyAsyncStorage(queue: PendingMedDose[]): Promise<
 
 async function loadQueue(): Promise<PendingMedDose[]> {
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (uid) {
       const init = await initializeLocalDatabase();
       if (init.ok) {
@@ -89,8 +88,7 @@ async function loadQueue(): Promise<PendingMedDose[]> {
   if (fromAs !== null) return fromAs;
 
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (!uid) return [];
     const blob = await loadBlobMirrorForUser(ASYNC_MIRROR_DOMAIN.medDoseQueue, uid);
     if (!blob || !isValidPendingMedDoseQueue(blob)) return [];
@@ -107,8 +105,7 @@ async function loadQueue(): Promise<PendingMedDose[]> {
 
 async function saveQueue(queue: PendingMedDose[]): Promise<void> {
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (uid) {
       await replaceMedDoseQueueMirror(queue);
     }

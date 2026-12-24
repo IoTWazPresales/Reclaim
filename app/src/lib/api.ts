@@ -8,6 +8,7 @@ import { withSessionItemMutationLock } from './training/sessionItemMutationLock'
 //
 // ✅ Added: Insight feedback logging for InsightCard ("logInsightFeedback", "listInsightFeedback")
 
+import { getSessionUser } from '@/lib/authUser';
 import { supabase } from './supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { HealthPlatform } from '@/lib/health/types';
@@ -30,10 +31,9 @@ import type { AlphaFeedbackPayload, FeedbackSeverity } from '@/lib/feedback/type
 // Shared helpers
 // -------------------------
 async function requireUser() {
-  const { data, error } = await supabase.auth.getUser();
-  if (error) throw error;
-  if (!data.user) throw new Error('No session');
-  return data.user;
+  const user = await getSessionUser();
+  if (!user) throw new Error('No session');
+  return user;
 }
 
 function feedbackSeverityToLogLevel(severity: FeedbackSeverity): 'info' | 'warn' | 'error' {
@@ -43,7 +43,7 @@ function feedbackSeverityToLogLevel(severity: FeedbackSeverity): 'info' | 'warn'
 }
 
 export async function createAlphaFeedbackReport(payload: AlphaFeedbackPayload): Promise<void> {
-  const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+  const user = await getSessionUser().catch(() => null);
   const level = feedbackSeverityToLogLevel(payload.severity);
 
   const { error } = await supabase.from('logs').insert({
@@ -142,9 +142,7 @@ export type Entry = {
 };
 
 export async function getCurrentUser() {
-  const { data, error } = await supabase.auth.getUser();
-  if (error) throw error;
-  return data.user;
+  return getSessionUser();
 }
 
 /**
@@ -692,7 +690,7 @@ export async function deleteMoodCheckin(id: string): Promise<void> {
 export async function listDailyMoodFromCheckins(days: number): Promise<MoodEntry[]> {
   let user;
   try {
-    user = (await supabase.auth.getUser()).data.user;
+    user = await getSessionUser();
   } catch {
     return [];
   }
@@ -1490,8 +1488,7 @@ async function alignMeditationLegacyAsyncStorage(rows: MeditationSession[]): Pro
 
 async function readMeditations(): Promise<MeditationSession[]> {
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (uid) {
       const { loadMeditationSessionsForUser, tryMigrateMeditationsFromAsyncStorage } = await import(
         '@/lib/localData/meditationSessionsRepository'
@@ -1519,8 +1516,7 @@ async function readMeditations(): Promise<MeditationSession[]> {
 
 async function writeMeditations(rows: MeditationSession[]) {
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (uid) {
       const { saveMeditationSessionsForUser } = await import('@/lib/localData/meditationSessionsRepository');
       await saveMeditationSessionsForUser(uid, rows);
@@ -2309,18 +2305,6 @@ export async function createTrainingSessionItems(
     };
   }>,
 ): Promise<TrainingSessionItemRow[]> {
-  const user = await requireUser();
-
-  // Verify session belongs to user
-  const { error: verifyError } = await supabase
-    .from('training_sessions')
-    .select('id')
-    .eq('id', sessionId)
-    .eq('user_id', user.id)
-    .single();
-
-  if (verifyError) throw new Error('Session not found or access denied');
-
   const inserts = items.map((item) => ({
     id: item.id,
     session_id: sessionId,
@@ -2366,23 +2350,27 @@ export async function updateTrainingSessionItem(
   return updateTrainingSessionItemGuarded(itemId, updates);
 }
 
+async function readItemForReplacement(itemId: string) {
+  const { data, error } = await supabase
+    .from('training_session_items')
+    .select('session_id, exercise_id, planned, performed, skipped, training_sessions!inner(user_id, ended_at)')
+    .eq('id', itemId)
+    .single();
+  if (error) throw new Error('Item not found or access denied');
+  return data;
+}
+
 async function updateTrainingSessionItemGuarded(
   itemId: string,
   updates: Parameters<typeof updateTrainingSessionItem>[1],
 ): Promise<TrainingSessionItemRow> {
-  const user = await requireUser();
+  // Row level security limits every update to the user's own items. Only an exercise replacement
+  // reads the row first, to refuse changing work that was already started.
+  const replacing = updates.exercise_id !== undefined;
+  const verifiedItem = replacing ? await readItemForReplacement(itemId) : null;
 
-  // Verify item belongs to user's session
-  const { data: verifiedItem, error: verifyError } = await supabase
-    .from('training_session_items')
-    .select('session_id, exercise_id, planned, performed, skipped, training_sessions!inner(user_id, ended_at)')
-    .eq('id', itemId)
-    .eq('training_sessions.user_id', user.id)
-    .single();
-
-  if (verifyError) throw new Error('Item not found or access denied');
-
-  if (updates.exercise_id !== undefined) {
+  if (replacing) {
+    const user = await requireUser();
     const ownerSession = verifiedItem?.training_sessions as unknown as { user_id: string; ended_at: string | null } | undefined;
     if (!verifiedItem || !ownerSession || ownerSession.user_id !== user.id || ownerSession.ended_at || verifiedItem.skipped ||
         (verifiedItem.performed?.sets?.length ?? 0) > 0 || updates.performed !== undefined ||
@@ -2427,6 +2415,44 @@ async function updateTrainingSessionItemGuarded(
 
   if (error) throw new Error(error.message);
   return data as TrainingSessionItemRow;
+}
+
+const COMPLETE_SET_TIMEOUT_MS = 10_000;
+
+/**
+ * Save one completed or skipped set: the log row and performed.sets in one request and one
+ * transaction. Repeating it with the same id changes nothing.
+ */
+export async function completeTrainingSet(input: {
+  id: string;
+  sessionItemId: string;
+  exerciseId?: string;
+  setIndex: number;
+  weight: number;
+  reps: number;
+  rpe?: number;
+  completedAt: string;
+}): Promise<{ log: TrainingSetLogRow | null; performed: TrainingSessionItemRow['performed'] }> {
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), COMPLETE_SET_TIMEOUT_MS);
+  try {
+    const { data, error } = await supabase
+      .rpc('complete_training_set', {
+        p_log_id: input.id,
+        p_session_item_id: input.sessionItemId,
+        p_exercise_id: input.exerciseId ?? null,
+        p_set_index: input.setIndex,
+        p_weight: input.weight,
+        p_reps: input.reps,
+        p_rpe: input.rpe ?? null,
+        p_completed_at: input.completedAt,
+      })
+      .abortSignal(timeout.signal);
+    if (error) throw Object.assign(new Error(error.message), { code: error.code });
+    return data as { log: TrainingSetLogRow | null; performed: TrainingSessionItemRow['performed'] };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -2484,13 +2510,10 @@ export async function updateSessionCursorState(
     rest_ends_at?: string | null;
   }
 ): Promise<void> {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error('No authenticated user');
   const { error } = await supabase
     .from('training_sessions')
     .update(updates)
-    .eq('id', sessionId)
-    .eq('user_id', user.id);
+    .eq('id', sessionId);
   if (error) {
     logger.debug('[SESSION_CURSOR] updateSessionCursorState failed', { error, updates });
     throw error;
@@ -2537,25 +2560,6 @@ export async function updateTrainingSetLog(
   id: string,
   updates: { weight?: number; reps?: number; rpe?: number | null },
 ): Promise<TrainingSetLogRow> {
-  await requireUser();
-
-  const { data: log, error: fetchError } = await supabase
-    .from('training_set_logs')
-    .select('session_item_id')
-    .eq('id', id)
-    .single();
-
-  if (fetchError || !log) throw new Error('Set log not found');
-
-  // Verify session item belongs to user
-  const { error: verifyError } = await supabase
-    .from('training_session_items')
-    .select('session_id, training_sessions!inner(user_id)')
-    .eq('id', log.session_item_id)
-    .single();
-
-  if (verifyError) throw new Error('Access denied');
-
   const payload: Record<string, any> = {};
   if (updates.weight !== undefined) payload.weight = updates.weight;
   if (updates.reps !== undefined) payload.reps = updates.reps;
@@ -2576,17 +2580,6 @@ export async function updateTrainingSetLog(
  * Get set logs for a session item
  */
 export async function getTrainingSetLogs(sessionItemId: string): Promise<TrainingSetLogRow[]> {
-  const user = await requireUser();
-
-  // Verify item belongs to user's session
-  const { error: verifyError } = await supabase
-    .from('training_session_items')
-    .select('session_id, training_sessions!inner(user_id)')
-    .eq('id', sessionItemId)
-    .single();
-
-  if (verifyError) throw new Error('Session item not found or access denied');
-
   const { data, error } = await supabase
     .from('training_set_logs')
     .select('*')

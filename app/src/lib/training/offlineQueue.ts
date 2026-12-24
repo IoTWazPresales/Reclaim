@@ -7,7 +7,7 @@ import {
 } from '@/lib/localData/smallModuleMirrors';
 import { initializeLocalDatabase } from '@/lib/localData/database';
 import { logger } from '../logger';
-import { supabase } from '@/lib/supabase';
+import { getSessionUser } from '@/lib/authUser';
 
 import {
   type OfflineOperation,
@@ -18,12 +18,11 @@ export type { OfflineOperation };
 export { isValidOfflineQueuePayload };
 
 const QUEUE_KEY = '@reclaim/training/offline_queue';
-const MAX_RETRIES = 8;
 const BASE_BACKOFF_MS = 5_000;
 
+/** Logged work is never given up: the wait grows to about five minutes and stays there. */
 export function isRetryReady(op: OfflineOperation): boolean {
   const count = op.retryCount ?? 0;
-  if (count >= MAX_RETRIES) return false;
   if (!op.lastAttemptAt) return true;
   const elapsed = Date.now() - new Date(op.lastAttemptAt).getTime();
   const backoff = BASE_BACKOFF_MS * Math.pow(2, Math.min(count, 6));
@@ -41,7 +40,8 @@ function parseOfflineQueueFromAsyncStorage(raw: string | null): OfflineOperation
     if (!Array.isArray(parsed)) return null;
     if (!isValidOfflineQueuePayload(parsed)) return null;
     return parsed;
-  } catch {
+  } catch (e) {
+    logger.warn('[TRAINING_QUEUE] stored queue is unreadable', e);
     return null;
   }
 }
@@ -52,30 +52,63 @@ async function alignLegacyAsyncStorage(queue: OfflineOperation[]): Promise<void>
   await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
 }
 
-async function persistOfflineQueue(queue: OfflineOperation[]): Promise<void> {
+/** False when a later read would not return this queue. */
+async function persistOfflineQueue(queue: OfflineOperation[]): Promise<boolean> {
+  let stored = false;
+  let mirrorFailed = false;
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (uid) {
       await replaceTrainingOfflineQueueMirror(queue);
+      stored = true;
     }
   } catch (e) {
-    logger.warn('[TRAINING_QUEUE] localData queue save failed; AsyncStorage still updated', e);
+    // Reads prefer the localData copy, which is now out of date.
+    mirrorFailed = true;
+    logger.warn('[TRAINING_QUEUE] localData queue save failed', e);
   }
   try {
     await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+    stored = true;
   } catch (error) {
     logger.warn('Failed to save offline queue', error);
   }
+  return stored && !mirrorFailed;
+}
+
+let turn: Promise<unknown> = Promise.resolve();
+
+function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  const next = turn.then(run);
+  turn = next.catch((e) => {
+    if (__DEV__) logger.debug('[TRAINING_QUEUE] operation failed', e);
+  });
+  return next;
+}
+
+/**
+ * Every change reads the stored queue, edits it and writes it back, one at a time. Two sets logged
+ * together, or a set logged during a sync, would otherwise overwrite each other.
+ */
+function changeQueue(edit: (queue: OfflineOperation[]) => OfflineOperation[]): Promise<void> {
+  return inTurn(async () => {
+    if (!(await persistOfflineQueue(edit(await readStoredQueue())))) {
+      throw new Error('The offline queue could not be saved on this phone.');
+    }
+  });
 }
 
 /**
  * Load offline queue from storage (AsyncStorage + SQLite canonical mirror for signed-in users).
  */
-export async function loadOfflineQueue(options?: { strict?: boolean }): Promise<OfflineOperation[]> {
+export function loadOfflineQueue(options?: { strict?: boolean }): Promise<OfflineOperation[]> {
+  // Reading also repairs the older copy, so it takes its turn with the changes.
+  return inTurn(() => readStoredQueue(options));
+}
+
+async function readStoredQueue(options?: { strict?: boolean }): Promise<OfflineOperation[]> {
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (uid) {
       const init = await initializeLocalDatabase();
       if (options?.strict && !init.ok) throw new Error('Offline work could not be verified.');
@@ -116,8 +149,7 @@ export async function loadOfflineQueue(options?: { strict?: boolean }): Promise<
   if (fromAs !== null) return fromAs;
 
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (!uid) return [];
     const blob = await loadBlobMirrorForUser(ASYNC_MIRROR_DOMAIN.trainingOfflineQueue, uid);
     if (!blob || !isValidOfflineQueuePayload(blob) || blob.length === 0) return [];
@@ -132,21 +164,105 @@ export async function loadOfflineQueue(options?: { strict?: boolean }): Promise<
   }
 }
 
-/**
- * Save offline queue to storage
- */
-export async function saveOfflineQueue(queue: OfflineOperation[]): Promise<void> {
-  await persistOfflineQueue(queue);
-}
-
-/**
- * Add operation to offline queue
- */
+/** Add an operation. The same set log id is stored once, in its latest form. */
 export async function enqueueOperation(operation: OfflineOperation): Promise<void> {
   logger.debug('[TRAINING_QUEUE] enqueue', { type: operation.type, id: getOperationIdForLog(operation) });
-  const queue = await loadOfflineQueue();
-  queue.push(operation);
-  await persistOfflineQueue(queue);
+  await changeQueue((queue) => [
+    ...queue.filter((op) => !(op.type === 'insertSetLog' && operation.type === 'insertSetLog' && op.id === operation.id)),
+    operation,
+  ]);
+}
+
+const identity = (op: OfflineOperation): string => `${op.type}:${getOperationIdForLog(op)}:${op.timestamp}`;
+
+/** What was sent, without the retry fields: an operation edited after sending is a different one. */
+const content = (op: OfflineOperation): string => {
+  const { retryCount: _retryCount, lastAttemptAt: _lastAttemptAt, ...sent } = op;
+  return JSON.stringify(sent);
+};
+
+/**
+ * The server has this operation as it was sent. A set edited while it was being sent goes on as an
+ * edit, because the server ignores a second request with the same log id.
+ */
+export async function removeSyncedOperation(operation: OfflineOperation): Promise<void> {
+  await changeQueue((queue) =>
+    queue.flatMap((op): OfflineOperation[] => {
+      if (identity(op) !== identity(operation)) return [op];
+      if (content(op) === content(operation)) return [];
+      if (op.type !== 'insertSetLog') return [op];
+      const { setIndex, weight, reps, rpe, completedAt } = op.payload;
+      return [{
+        type: 'upsertItem',
+        sessionId: op.sessionId ?? '',
+        itemId: op.sessionItemId,
+        exerciseId: op.exerciseId,
+        payload: {
+          performed: { sets: [{ setIndex, weight, reps, rpe, completedAt: completedAt ?? op.timestamp }] },
+          setLogId: op.id,
+        },
+        timestamp: op.timestamp,
+      }];
+    }),
+  );
+}
+
+export async function markOperationAttempt(operation: OfflineOperation): Promise<void> {
+  await changeQueue((queue) => queue.map((op) => (identity(op) === identity(operation) ? markRetryAttempt(op) : op)));
+}
+
+/** Change a set that has not reached the server. False when it is not in the queue. */
+export async function updateQueuedSet(
+  setLogId: string,
+  values: { weight: number; reps: number; rpe?: number },
+): Promise<boolean> {
+  let found = false;
+  await changeQueue((queue) =>
+    queue.map((op) => {
+      if (op.type !== 'insertSetLog' || op.id !== setLogId) return op;
+      found = true;
+      const { rpe: _rpe, ...payload } = op.payload;
+      return {
+        ...op,
+        payload: {
+          ...payload,
+          weight: values.weight,
+          reps: values.reps,
+          ...(values.rpe !== undefined ? { rpe: values.rpe } : {}),
+        },
+      };
+    }),
+  );
+  return found;
+}
+
+/** Only for a session the user deleted: its waiting work goes with it. */
+export async function dropQueuedWorkForDeletedSession(sessionId: string, itemIds: string[]): Promise<void> {
+  const ids = new Set(itemIds);
+  await changeQueue((queue) =>
+    queue.filter((op) => {
+      if (op.type === 'insertSetLog') return !ids.has(op.sessionItemId);
+      if (op.type === 'upsertItem') return !ids.has(op.itemId);
+      if (op.type === 'finalizeSession') return op.sessionId !== sessionId;
+      return op.id !== sessionId;
+    }),
+  );
+}
+
+/** Set logs a completion is sending right now. The sync leaves them alone. */
+const sending = new Set<string>();
+
+export function isSetBeingSent(setLogId: string): boolean {
+  return sending.has(setLogId);
+}
+
+export async function whileSendingSet<T>(setLogId: string, send: () => Promise<T>): Promise<T> {
+  sending.add(setLogId);
+  try {
+    return await send();
+  } finally {
+    sending.delete(setLogId);
+  }
 }
 
 function getOperationIdForLog(op: OfflineOperation): string {
@@ -159,52 +275,12 @@ function getOperationIdForLog(op: OfflineOperation): string {
       return op.id;
     case 'finalizeSession':
       return op.sessionId;
-    default:
-      return 'unknown';
   }
-}
-
-/**
- * Remove operation from queue (after successful sync)
- */
-export async function dequeueOperation(operationId: string): Promise<void> {
-  const queue = await loadOfflineQueue();
-  const filtered = queue.filter((op) => {
-    if (op.type === 'createSession' && op.id === operationId) return false;
-    if (op.type === 'upsertItem' && op.itemId === operationId) return false;
-    if (op.type === 'insertSetLog' && op.id === operationId) return false;
-    if (op.type === 'finalizeSession' && op.sessionId === operationId) return false;
-    return true;
-  });
-  await persistOfflineQueue(filtered);
 }
 
 /** Drop a close that has not reached the server, so the session stays open (reopen). */
 export async function dequeueSessionClose(sessionId: string): Promise<void> {
-  const queue = await loadOfflineQueue();
-  await persistOfflineQueue(
-    queue.filter((op) => !(op.type === 'finalizeSession' && op.sessionId === sessionId)),
-  );
-}
-
-/**
- * Clear entire queue (after successful bulk sync)
- */
-export async function clearOfflineQueue(): Promise<void> {
-  try {
-    await AsyncStorage.removeItem(QUEUE_KEY);
-  } catch (e) {
-    logger.warn('[TRAINING_QUEUE] Failed to clear AsyncStorage queue', e);
-  }
-  try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
-    if (uid) {
-      await replaceTrainingOfflineQueueMirror([]);
-    }
-  } catch (e) {
-    logger.warn('[TRAINING_QUEUE] Failed to clear localData queue mirror', e);
-  }
+  await changeQueue((queue) => queue.filter((op) => !(op.type === 'finalizeSession' && op.sessionId === sessionId)));
 }
 
 /**

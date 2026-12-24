@@ -9,6 +9,7 @@ import {
   updateTrainingSession as apiUpdateTrainingSession,
   updateTrainingSessionItem as apiUpdateTrainingSessionItem,
   getTrainingSessionItemById as apiGetTrainingSessionItemById,
+  completeTrainingSet as apiCompleteTrainingSet,
   logTrainingSet as apiLogTrainingSet,
   updateTrainingSetLog as apiUpdateTrainingSetLog,
   logTrainingEvent as apiLogTrainingEvent,
@@ -49,6 +50,13 @@ export async function updateTrainingSessionItem(
 export async function getTrainingSessionItemById(itemId: string): Promise<TrainingSessionItemRow | null> {
   logger.debug('[TRAINING_READ] getTrainingSessionItemById', { itemId });
   return apiGetTrainingSessionItemById(itemId);
+}
+
+export async function completeTrainingSet(
+  input: Parameters<typeof apiCompleteTrainingSet>[0],
+): ReturnType<typeof apiCompleteTrainingSet> {
+  logger.debug('[TRAINING_WRITE] completeTrainingSet', { id: input.id, sessionItemId: input.sessionItemId });
+  return apiCompleteTrainingSet(input);
 }
 
 export async function logTrainingSet(

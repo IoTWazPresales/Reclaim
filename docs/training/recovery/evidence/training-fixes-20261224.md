@@ -35,3 +35,32 @@ Gates: full 1800 passed / 1 skipped (4 shards), types 0, dual-path 31/31, catalo
 - Alert form: training channel, importance HIGH, vibration, not ongoing; expo-notifications sets neither local-only nor only-alert-once. The previous rest alert is now dismissed before the next is scheduled, so each one is a new notification. Whether the watch buzzes is a phone check (section 9).
 
 Gates: full 1814 passed / 1 skipped (4 shards), types 0. Not verified on a device.
+
+## N-0080 Guided speed
+
+- RPC `complete_training_set` (migration `20261224153802`) applied to the live project before any client code used it. Checked live in a block that was rolled back: new set stored and other sets kept; replay with the same id identical, one row; skip stores the set without a log row; changed exercise `TS409`; other user `TS404`; anonymous call refused.
+- `applySetCompletion` / `applySetSkip` / offline replay make that one request. The decision logic (`guidedSetCompletionCanonical`) is unchanged.
+- The set is written to the offline queue before the request and removed when the server has it. A final failure leaves it there under the same id. Queue changes run one at a time; before, a set queued during a sync was overwritten. The limit of 8 retries is gone, so a logged set is never given up.
+- Done on the phone: session and log caches, idle clock, rest timer and next intent first; the save runs in a per-session serial queue. "Saved offline" note when work is waiting. The session adjustment still needs a saved set; when it changes the next target during the rest, the text of the scheduled prompt is updated, not its time.
+- Edits: a set still queued is changed in place; an edit after Done goes after the set; a failed edit is queued.
+- `getUser()` is left only in `dataPrivacy.ts` (account deletion, export). NetInfo replaces the 10 s probe. The 3 s `refetchInterval` is gone: the session is read again on foreground, and the notification handler patches the cache. The insert into the missing `notification_events` table is gone.
+- Before this, a skipped set failed the log table's `reps > 0` check and stayed in the offline queue for good. The RPC stores it.
+
+Requests per completed set, counted at `fetch` with the real Supabase client (`requestsPerSet.test.ts`; "before" is the same test on `8c90320`):
+
+| Step | Before | After |
+|---|---|---|
+| Save the set | 11 | 2 (RPC, event) |
+| Rest cursor | 2 | 1 |
+| Session read to schedule the next prompt | 3 | 0 |
+| Set log refetch | 3 | 0 |
+| `notification_events` insert per reconcile (from the source) | 2 | 0 |
+| **Total** | **21** | **3** |
+
+Also before: 3 requests every 3 s while a session was open, and one probe every 10 s. After: none. An applied session adjustment adds 2 requests, before and after.
+
+`watchDoneUpdatesPhone.test.ts` proves Done on the watch reaches the phone's session query without polling, before the save finishes, and that a server read already under way cannot take it away.
+
+A set whose exercise was replaced before it reached the server (`TS409`) stays in the queue and is retried at the longest interval. It is not shown under the new exercise.
+
+Gates: 1828 passed / 1 skipped (4 shards; 3 of them in a rerun of `guidedTrainingNotificationActions.stale.test.ts` after its mock got the new function), types 0, dual-path 31/31, catalogue passed, wrapper 3. Replay fixtures v1-v5 untouched. Not verified on a device.

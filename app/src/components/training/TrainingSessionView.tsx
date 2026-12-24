@@ -49,6 +49,7 @@ import { getStaleSessionThresholdMs, STALE_SESSION_HOURS } from '@/lib/training/
 import {
   patchSessionCursorInCache,
   patchSessionItemPerformedInCache,
+  patchSetLogInCache,
 } from '@/lib/training/sessionQueryPatch';
 import { applySetCompletion, applySetSkip } from '@/lib/training/applySetCompletion';
 import { applySetEdit } from '@/lib/training/applySetEdit';
@@ -76,6 +77,7 @@ import {
 import { buildNotificationWorkChain } from '@/lib/training/trainingNotificationWorkPlan';
 import {
   rescheduleGuidedTrainingPendingSetNotification,
+  refreshGuidedRestEndPrompt,
   scheduleGuidedTrainingAfterSetPersist,
   scheduleGuidedTrainingNextSetFromDb,
   scheduleGuidedTrainingPromptForExerciseIndex,
@@ -123,8 +125,9 @@ import { logger } from '@/lib/logger';
 import { clearIntent } from '@/lib/notifications/NotificationIntentStore';
 import { clearTrainingIntentsForSession } from '@/lib/notifications/trainingNotificationScheduler';
 import { ensureReclaimChannels, reconcileNotifications } from '@/lib/notifications/NotificationScheduler';
-import { enqueueOperation, getQueueSize } from '@/lib/training/offlineQueue';
-import { isNetworkAvailable } from '@/lib/training/offlineSync';
+import { dropQueuedWorkForDeletedSession, getQueueSize, loadOfflineQueue } from '@/lib/training/offlineQueue';
+import { replayTrainingOfflineQueueAndRefreshUI, subscribeNetworkAvailable } from '@/lib/training/offlineSync';
+import { buildSetLogId } from '@/lib/training/runtime/payloadBuilder';
 import {
   TRAINING_SESSION_BUFFER_WRITES_ENABLED,
   clearBufferedSessionWrites,
@@ -383,6 +386,7 @@ function TrainingSessionView({
   const [selectedRpe, setSelectedRpe] = useState<number | null>(null);
   const [isOffline, setIsOffline] = useState(false);
   const [offlineQueueSize, setOfflineQueueSize] = useState(0);
+  const offlineCountRef = useRef(0);
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [showFinishConfirm, setShowFinishConfirm] = useState(false);
   const [showCompleteSessionConfirm, setShowCompleteSessionConfirm] = useState(false);
@@ -397,6 +401,8 @@ function TrainingSessionView({
   
   // Idempotency guard for set logging (prevent double-submit)
   const loggingInFlight = useRef<Set<string>>(new Set());
+  /** Log ids of sets done on this screen, for an edit before the log list has them. */
+  const savedSetLogsRef = useRef(new Map<string, { id: string; completed_at: string }>());
   /** Allows last-set Done to call finish before handleComplete is declared in source order. */
   const handleCompleteRef = useRef<() => Promise<void>>(async () => {});
   /** Phase B: dedupe in-app rest UI apply for watch/notification SET_DONE (per idempotency key). */
@@ -700,26 +706,32 @@ function TrainingSessionView({
     return () => sub.remove();
   }, [shouldForceGuidedNotifications, isEnded, sessionId]);
 
-  // Check network status and queue size
-  useEffect(() => {
-    let cancelled = false;
-    const checkNetwork = async () => {
-      const available = await isNetworkAvailable();
-      if (cancelled) return;
-      setIsOffline(!available);
-      if (!available) {
-        const size = await getQueueSize();
-        if (cancelled) return;
+  const refreshOfflineCount = useCallback(() => {
+    getQueueSize()
+      .then((size) => {
+        offlineCountRef.current = size;
         setOfflineQueueSize(size);
-      }
-    };
-    checkNetwork();
-    const interval = setInterval(checkNetwork, 10000);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
+      })
+      .catch((e) => logger.warn('[OFFLINE_QUEUE] count failed', e));
   }, []);
+
+  /** Send what is waiting on this phone, then show what is left. */
+  const syncWaitingWork = useCallback(() => {
+    replayTrainingOfflineQueueAndRefreshUI()
+      .catch((e) => logger.warn('[OFFLINE_QUEUE] sync failed', e))
+      .finally(refreshOfflineCount);
+  }, [refreshOfflineCount]);
+
+  // The system reports connection changes; nothing is polled.
+  useEffect(
+    () =>
+      subscribeNetworkAvailable((available) => {
+        setIsOffline(!available);
+        if (available) syncWaitingWork();
+        else refreshOfflineCount();
+      }),
+    [syncWaitingWork, refreshOfflineCount],
+  );
 
 
   const cancelRestFinishNotification = useCallback(async () => {
@@ -731,8 +743,8 @@ function TrainingSessionView({
         await clearIntent(logicalKey);
         logger.debug('[NOTIF_CUTOVER] rest finish cancelled via intent clear');
         await reconcileNotifications();
-      } catch {
-        // ignore
+      } catch (e) {
+        logger.warn('[NOTIF_CUTOVER] rest finish cancel failed', e);
       }
     }
   }, []);
@@ -816,6 +828,57 @@ function TrainingSessionView({
     reduceMotion,
   ]);
 
+  /** Only a set the server has may change the next target. */
+  const adjustNextTarget = useCallback(
+    async (currentItem: TrainingSessionItemRow, setIndex: number, weight: number, reps: number, rpe?: number) => {
+      const planned = currentItem.planned?.sets ?? [];
+      const currentPlanned = planned.find(s => s.setIndex === setIndex);
+      if (currentPlanned) {
+        const allLogged = getPerformedSetsFromItem(currentItem).filter(s => s.setIndex < setIndex);
+        const outcome = recommendSessionAdjustment({
+          exerciseId: currentItem.exercise_id,
+          currentSetIndex: setIndex,
+          currentSetRpe: rpe,
+          currentSetReps: reps,
+          currentSetWeight: weight,
+          targetReps: getAdjustedSetParams(currentItem, setIndex, {}).reps,
+          suggestedWeight: weight,
+          previousSets: allLogged.map(s => ({
+            id: `${currentItem.id}_set_${s.setIndex}`,
+            exerciseId: currentItem.exercise_id,
+            sessionItemId: currentItem.id,
+            setIndex: s.setIndex,
+            weight: s.weight ?? 0,
+            reps: s.reps,
+            rpe: s.rpe,
+            completedAt: s.completedAt,
+          })),
+          plannedSets: planned.map(s => ({
+            setIndex: s.setIndex,
+            targetReps: s.targetReps,
+            suggestedWeight: s.suggestedWeight,
+            restSeconds: s.restSeconds,
+          })),
+        }, planned.find(s => s.setIndex === setIndex + 1 && !isSetPerformedOnItem(currentItem, s.setIndex)), getExerciseById(currentItem.exercise_id));
+        if (outcome.status === 'applied') {
+          try {
+            await persistAppliedSessionAdjustment(qc, sessionId, currentItem.id, outcome);
+            setLastAutoregulationMessage(outcome.message);
+            if (shouldForceGuidedNotifications && (await refreshGuidedRestEndPrompt(sessionId))) {
+              await reconcileNotifications();
+            }
+          } catch (error) {
+            logger.warn('[SESSION] autoregulation adjustment not saved', error);
+            setLastAutoregulationMessage('No new adjustment applied: saving failed. The existing next target is retained.');
+          }
+        } else {
+          setLastAutoregulationMessage(outcome.message);
+        }
+      }
+    },
+    [qc, sessionId, shouldForceGuidedNotifications],
+  );
+
   const handleSetComplete = useCallback(
     async (setIndex: number, weight: number, reps: number, rpe?: number) => {
       if (!currentItem) return;
@@ -837,170 +900,93 @@ function TrainingSessionView({
         return;
       }
       loggingInFlight.current.add(logKey);
-      let startedInAppRestForCompletedSet = false;
+
+      const completedAt = new Date().toISOString();
+      const setLogId = buildSetLogId(currentItem.id, setIndex);
+      const set = { setIndex, weight, reps, rpe, completedAt };
+      savedSetLogsRef.current.set(logKey, { id: setLogId, completed_at: completedAt });
+
+      // The set is on this phone from here on. The screen and the rest do not wait for the network.
+      const saving = applySetCompletion({
+        sessionId, sessionItemId: currentItem.id, exerciseId: currentItem.exercise_id, ...set, setLogId,
+      });
+      patchSessionItemPerformedInCache(qc, sessionId, currentItem.id, set);
+      patchSetLogInCache(qc, currentItem.id, { ...set, id: setLogId, exerciseId: currentItem.exercise_id });
+      noteSetForIdleClose(completedAt, reps);
+
+      const plannedSets = currentItem.planned?.sets || [];
+      const hasNextSet = plannedSets.some((s: { setIndex: number }) => s.setIndex === setIndex + 1);
+      const nextItemAfter = itemsWithOverrides[currentExerciseIndex + 1];
+      const hasNextExercise = !hasNextSet && !!nextItemAfter && !nextItemAfter.skipped;
+      const betweenExerciseRestSeconds =
+        (plannedSets[plannedSets.length - 1] as { restSeconds?: number })?.restSeconds ?? 90;
+
+      // Shared completeness (all pending work gone) — not adjacent-item only.
+      const itemsAfter =
+        qc.getQueryData<{ session: TrainingSessionRow; items: TrainingSessionItemRow[] }>([
+          'training:session',
+          sessionId,
+        ])?.items ?? itemsWithOverrides;
+      const workComplete = isSessionWorkComplete(itemsAfter);
+      const restPeriod = workComplete
+        ? null
+        : resolveRestPeriodAfterCompletingSet(
+            plannedSets as { setIndex: number; restSeconds?: number }[],
+            setIndex,
+            rpe,
+            { hasNextExercise, betweenExerciseRestSeconds },
+          );
+
+      if (workComplete) {
+        logger.debug('[SET_DONE_FLOW] session work complete — confirm finish', { sessionId, setIndex });
+        setShowCompleteSessionConfirm(true);
+      } else if (restPeriod) {
+        setRestTimer({ seconds: restPeriod.restSeconds, exerciseId: currentItem.id });
+        updateSessionCursorState(sessionId, {
+          phase: 'rest',
+          rest_started_at: completedAt,
+          rest_ends_at: new Date(Date.parse(completedAt) + restPeriod.restSeconds * 1000).toISOString(),
+        }).catch(err => logger.debug('[SESSION_CURSOR] rest start write failed', { err }));
+        if (restPeriod.adjustment !== 'normal' && rpe !== undefined) {
+          setLastAutoregulationMessage(restPeriod.message);
+        }
+        if (shouldForceGuidedNotifications) {
+          restStartNotifiedRef.current = null;
+          scheduleGuidedTrainingAfterSetPersist(
+            {
+              sessionId,
+              completedSessionItemId: currentItem.id,
+              completedSetIndex: setIndex,
+              rpe,
+              performed: { weight, reps, completedAt },
+            },
+            { deferReconcile: true },
+          )
+            .then(() => reconcileNotifications())
+            .catch((scheduleErr) => logger.warn('[SET_DONE_FLOW] unified schedule failed', scheduleErr));
+        }
+      }
+      if (!workComplete && !hasNextSet) {
+        setTimeout(() => {
+          setLastAutoregulationMessage(null);
+        }, 5000);
+      }
 
       try {
-        logger.debug('[SET_DONE_FLOW] Handler called', { itemId: currentItem.id, setIndex });
-
-        const completedAt = new Date().toISOString();
-        let completionWroteOnline = false;
-
-        try {
-          const { wroteOnline } = await applySetCompletion({
-            sessionId,
-            sessionItemId: currentItem.id,
-            exerciseId: currentItem.exercise_id,
-            setIndex,
-            weight,
-            reps,
-            rpe,
-            completedAt,
-          });
-          completionWroteOnline = wroteOnline;
-          noteSetForIdleClose(completedAt, reps);
-          patchSessionItemPerformedInCache(qc, sessionId, currentItem.id, {
-            setIndex,
-            weight,
-            reps,
-            rpe,
-            completedAt,
-          });
-          if (!wroteOnline) {
-            setIsOffline(true);
-            setOfflineQueueSize((prev) => prev + 1);
-          }
-          qc.invalidateQueries({ queryKey: ['training:set_logs', currentItem.id] });
-          logger.debug('[SET_DONE_FLOW] Set completion applied', { setIndex, wroteOnline });
-        } catch (persistError: any) {
-          logger.warn('[SET_DONE_FLOW] Persist failed', persistError);
-          qc.invalidateQueries({ queryKey: ['training:session', sessionId] });
-          Alert.alert('Warning', 'Set could not be saved. Please try again.');
-          loggingInFlight.current.delete(logKey);
-          return;
-        }
-
-        // Completion is canonical; only successfully persisted work may adjust a future target.
-        if (completionWroteOnline) {
-          const planned = currentItem.planned?.sets ?? [];
-          const currentPlanned = planned.find(s => s.setIndex === setIndex);
-          if (currentPlanned) {
-            const allLogged = getPerformedSetsFromItem(currentItem).filter(s => s.setIndex < setIndex);
-            const outcome = recommendSessionAdjustment({
-              exerciseId: currentItem.exercise_id,
-              currentSetIndex: setIndex,
-              currentSetRpe: rpe,
-              currentSetReps: reps,
-              currentSetWeight: weight,
-              targetReps: getAdjustedSetParams(currentItem, setIndex, {}).reps,
-              suggestedWeight: weight,
-              previousSets: allLogged.map(s => ({
-                id: `${currentItem.id}_set_${s.setIndex}`,
-                exerciseId: currentItem.exercise_id,
-                sessionItemId: currentItem.id,
-                setIndex: s.setIndex,
-                weight: s.weight ?? 0,
-                reps: s.reps,
-                rpe: s.rpe,
-                completedAt: s.completedAt,
-              })),
-              plannedSets: planned.map(s => ({
-                setIndex: s.setIndex,
-                targetReps: s.targetReps,
-                suggestedWeight: s.suggestedWeight,
-                restSeconds: s.restSeconds,
-              })),
-            }, planned.find(s => s.setIndex === setIndex + 1 && !isSetPerformedOnItem(currentItem, s.setIndex)), getExerciseById(currentItem.exercise_id));
-            if (outcome.status === 'applied') {
-              try {
-                await persistAppliedSessionAdjustment(qc, sessionId, currentItem.id, outcome);
-                setLastAutoregulationMessage(outcome.message);
-              } catch (error) {
-                logger.warn('[SESSION] autoregulation adjustment not saved', error);
-                setLastAutoregulationMessage('No new adjustment applied: saving failed. The existing next target is retained.');
-              }
-            } else {
-              setLastAutoregulationMessage(outcome.message);
-            }
-          }
+        const { wroteOnline } = await saving;
+        logger.debug('[SET_DONE_FLOW] Set completion applied', { setIndex, wroteOnline });
+        if (!wroteOnline) {
+          refreshOfflineCount();
+          if (!workComplete) setLastAutoregulationMessage('No adjustment applied: completion is queued offline.');
         } else {
-          setLastAutoregulationMessage('No adjustment applied: completion is queued offline.');
-        }
-
-        const plannedSets = currentItem.planned?.sets || [];
-        const hasNextSet = plannedSets.some((s: { setIndex: number }) => s.setIndex === setIndex + 1);
-        const nextItemAfter = itemsWithOverrides[currentExerciseIndex + 1];
-        const hasNextExercise = !hasNextSet && !!nextItemAfter && !nextItemAfter.skipped;
-        const betweenExerciseRestSeconds =
-          (plannedSets[plannedSets.length - 1] as { restSeconds?: number })?.restSeconds ?? 90;
-
-        // Shared completeness (all pending work gone) — not adjacent-item only.
-        const sessionDataAfter =
-          qc.getQueryData<{ session: TrainingSessionRow; items: TrainingSessionItemRow[] }>([
-            'training:session',
-            sessionId,
-          ]);
-        const itemsForCompleteCheck = sessionDataAfter?.items ?? itemsWithOverrides;
-        if (isSessionWorkComplete(itemsForCompleteCheck)) {
-          logger.debug('[SET_DONE_FLOW] session work complete — confirm finish', { sessionId, setIndex });
-          setShowCompleteSessionConfirm(true);
-          loggingInFlight.current.delete(logKey);
-          return;
-        }
-
-        const restPeriod = resolveRestPeriodAfterCompletingSet(
-          plannedSets as { setIndex: number; restSeconds?: number }[],
-          setIndex,
-          rpe,
-          { hasNextExercise, betweenExerciseRestSeconds },
-        );
-        if (restPeriod) {
-          startedInAppRestForCompletedSet = true;
-          const restAdjustment = restPeriod;
-          setRestTimer({ seconds: restAdjustment.restSeconds, exerciseId: currentItem.id });
-          updateSessionCursorState(sessionId, {
-            phase: 'rest',
-            rest_started_at: new Date().toISOString(),
-            rest_ends_at: new Date(Date.now() + restAdjustment.restSeconds * 1000).toISOString(),
-          }).catch(err => logger.debug('[SESSION_CURSOR] rest start write failed', { err }));
-          if (shouldForceGuidedNotifications) {
-            if (__DEV__) {
-              logger.debug('[NOTIF_MODE_DECISION]', {
-                shouldForceGuidedNotifications,
-                effectiveNotificationMode,
-                appState: AppState.currentState,
-              });
-            }
-            try {
-              await scheduleGuidedTrainingAfterSetPersist(
-                {
-                  sessionId,
-                  completedSessionItemId: currentItem.id,
-                  completedSetIndex: setIndex,
-                  rpe,
-                },
-                { deferReconcile: true },
-              );
-              restStartNotifiedRef.current = null;
-              await reconcileNotifications();
-            } catch (scheduleErr) {
-              logger.warn('[SET_DONE_FLOW] unified schedule failed', scheduleErr);
-            }
-          }
-          if (restAdjustment.adjustment !== 'normal' && rpe !== undefined) {
-            setLastAutoregulationMessage(restAdjustment.message);
-          }
-        }
-
-        const nextSetIndex = setIndex + 1;
-        const hasAnotherSetOnExercise = plannedSets.some((s: any) => s.setIndex === nextSetIndex);
-        if (!hasAnotherSetOnExercise) {
-          setTimeout(() => {
-            setLastAutoregulationMessage(null);
-          }, 5000);
+          if (offlineCountRef.current > 0) syncWaitingWork();
+          if (!workComplete) await adjustNextTarget(currentItem, setIndex, weight, reps, rpe);
         }
       } catch (error: any) {
+        // Neither the phone nor the server could store it: take the set and its rest back.
         logger.error('[SET_DONE_FLOW] Failed to log set', error);
-        if (startedInAppRestForCompletedSet) {
+        savedSetLogsRef.current.delete(logKey);
+        if (restPeriod) {
           setRestTimer(null);
           restStartNotifiedRef.current = null;
           void cancelRestFinishNotification();
@@ -1008,15 +994,13 @@ function TrainingSessionView({
             .catch(err => logger.debug('[SESSION_CURSOR] rest end write failed', { err }));
         }
         qc.invalidateQueries({ queryKey: ['training:session', sessionId] });
-        Alert.alert('Error', error?.message || 'Failed to log set');
-        // Remove from in-flight set on error
-        loggingInFlight.current.delete(logKey);
-      }
-      finally {
+        qc.invalidateQueries({ queryKey: ['training:set_logs', currentItem.id] });
+        Alert.alert('Set not saved', 'The set could not be saved. Please try again.');
+      } finally {
         loggingInFlight.current.delete(logKey);
       }
     },
-    [currentItem, qc, sessionId, isEnded, itemsWithOverrides, currentExerciseIndex, shouldForceGuidedNotifications, effectiveNotificationMode, cancelRestFinishNotification, noteSetForIdleClose],
+    [currentItem, qc, sessionId, isEnded, itemsWithOverrides, currentExerciseIndex, shouldForceGuidedNotifications, cancelRestFinishNotification, noteSetForIdleClose, adjustNextTarget, refreshOfflineCount, syncWaitingWork],
   );
 
   // Handle set update (editing without marking done)
@@ -1038,8 +1022,18 @@ function TrainingSessionView({
       try {
         // Update the set log directly (idempotent by id)
         const existingLogs = setLogsQ.data || [];
-        const existingLog = existingLogs.find((log) => log.set_index === setIndex);
-        
+        let existingLog: { id: string; completed_at: string } | undefined =
+          existingLogs.find((log) => log.set_index === setIndex)
+          ?? savedSetLogsRef.current.get(`${currentItem.id}_${setIndex}`);
+        if (!existingLog) {
+          const queued = (await loadOfflineQueue()).find(
+            (op) => op.type === 'insertSetLog' && op.sessionItemId === currentItem.id && op.payload.setIndex === setIndex,
+          );
+          if (queued?.type === 'insertSetLog') {
+            existingLog = { id: queued.id, completed_at: queued.payload.completedAt ?? queued.timestamp };
+          }
+        }
+
         if (!existingLog) {
           await handleSetComplete(setIndex, weight, reps, rpe);
           loggingInFlight.current.delete(logKey);
@@ -1067,15 +1061,14 @@ function TrainingSessionView({
             completedAt: existingLog.completed_at,
           });
 
-          if (!wroteOnline) {
-            setIsOffline(true);
-            setOfflineQueueSize((prev) => prev + 1);
-          }
-
-          qc.invalidateQueries({ queryKey: ['training:set_logs', currentItem.id] });
+          patchSetLogInCache(qc, currentItem.id, {
+            id: existingLog.id, exerciseId: currentItem.exercise_id, setIndex, weight, reps, rpe,
+            completedAt: existingLog.completed_at,
+          });
+          if (!wroteOnline) refreshOfflineCount();
         } catch (persistError: any) {
           logger.warn('Failed to update set log', persistError);
-          Alert.alert('Warning', 'Set update failed. Will retry when online.');
+          Alert.alert('Set not changed', 'The change could not be saved. Please try again.');
         }
 
         loggingInFlight.current.delete(logKey);
@@ -1085,7 +1078,7 @@ function TrainingSessionView({
         loggingInFlight.current.delete(logKey);
       }
     },
-    [currentItem, setLogsQ.data, qc, sessionId, isEnded, handleSetComplete],
+    [currentItem, setLogsQ.data, qc, sessionId, isEnded, handleSetComplete, refreshOfflineCount],
   );
 
   // Publish a session-only replacement only after guarded persistence succeeds.
@@ -1287,6 +1280,7 @@ function TrainingSessionView({
               await clearTrainingIntentsForSession(sessionId);
               await reconcileNotifications();
               await deleteTrainingSession(sessionId);
+              await dropQueuedWorkForDeletedSession(sessionId, sessionData.items.map((item) => item.id));
               await clearBufferedSessionWrites(sessionId);
               await qc.invalidateQueries({ queryKey: ['training:sessions'] });
               await qc.invalidateQueries({ queryKey: ['training:sessions:analytics'] });
@@ -1329,13 +1323,21 @@ function TrainingSessionView({
 
     try {
       const now = new Date().toISOString();
-      await applySetSkip({
+      applySetSkip({
         sessionId,
         sessionItemId: currentItem.id,
         exerciseId,
         setIndex,
         completedAt: now,
-      });
+      })
+        .then(({ wroteOnline }) => {
+          if (!wroteOnline) refreshOfflineCount();
+        })
+        .catch((error) => {
+          logger.warn('[SKIP_SET] save failed', error);
+          qc.invalidateQueries({ queryKey: ['training:session', sessionId] });
+          Alert.alert('Skip not saved', 'The skipped set could not be saved. Please try again.');
+        });
       patchSessionItemPerformedInCache(qc, sessionId, currentItem.id, {
         setIndex,
         weight: 0,
@@ -1351,6 +1353,7 @@ function TrainingSessionView({
               sessionId,
               completedSessionItemId: currentItem.id,
               completedSetIndex: setIndex,
+              performed: { weight: 0, reps: 0, completedAt: now },
             },
             { deferReconcile: true },
           );
@@ -1360,7 +1363,6 @@ function TrainingSessionView({
         }
       }
 
-      qc.invalidateQueries({ queryKey: ['training:set_logs', currentItem.id] });
       const performedAfterSkip = new Set([...getLoggedSetIndices(currentItem), setIndex]);
       const allPlannedDone = currentPlannedSets.every((p: { setIndex: number }) =>
         performedAfterSkip.has(p.setIndex),
@@ -1386,7 +1388,7 @@ function TrainingSessionView({
       logger.warn('[SKIP_SET] Failed', error);
       Alert.alert('Error', error?.message || 'Failed to skip set');
     }
-  }, [currentItem, sessionId, isEnded, handleNext, qc, shouldForceGuidedNotifications, currentExerciseIndex, itemsWithOverrides, noteSetForIdleClose]);
+  }, [currentItem, sessionId, isEnded, handleNext, qc, shouldForceGuidedNotifications, currentExerciseIndex, itemsWithOverrides, noteSetForIdleClose, refreshOfflineCount]);
 
   // Auto-advance: when rest timer ends and all sets for the current exercise are done,
   // move to next exercise automatically. Also clear RPE selection on exercise change.
@@ -1968,24 +1970,17 @@ function TrainingSessionView({
           </View>
         </View>
 
-        {isOffline && (
-          <Card
-            mode="elevated"
-            style={{
-              marginBottom: appTheme.spacing.lg,
-              backgroundColor: theme.colors.errorContainer,
-              borderLeftWidth: 4,
-              borderLeftColor: theme.colors.error,
-              borderRadius: appTheme.borderRadius.xl,
-            }}
+        {isOffline || offlineQueueSize > 0 ? (
+          <Text
+            variant="bodySmall"
+            accessibilityLiveRegion="polite"
+            style={{ color: theme.colors.onSurfaceVariant, marginBottom: appTheme.spacing.md }}
           >
-            <Card.Content>
-              <Text variant="bodyMedium" style={{ color: theme.colors.onErrorContainer }}>
-                Offline — {offlineQueueSize} operation{offlineQueueSize !== 1 ? 's' : ''} will sync when network returns
-              </Text>
-            </Card.Content>
-          </Card>
-        )}
+            {offlineQueueSize > 0
+              ? `Saved offline. ${offlineQueueSize} change${offlineQueueSize === 1 ? '' : 's'} will sync when the connection is back.`
+              : 'Offline. Your sets are saved on this phone.'}
+          </Text>
+        ) : null}
 
         {/* Session-complete summary (read-only from elapsed + items) */}
         {isEnded && (

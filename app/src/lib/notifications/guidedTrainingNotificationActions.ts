@@ -19,7 +19,7 @@ import {
 } from '@/lib/notifications/trainingFinishNotificationActions';
 import { queryClient } from '@/lib/queryClient';
 import { applySetCompletion, applySetSkip } from '@/lib/training/applySetCompletion';
-import { patchSessionItemPerformedInCache } from '@/lib/training/sessionQueryPatch';
+import { patchSessionItemPerformedInCache, patchSetLogInCache } from '@/lib/training/sessionQueryPatch';
 import {
   trainingNowIntentKey,
   trainingTimedIntentKey,
@@ -75,14 +75,6 @@ type HandleTrainingActionParams = {
   /** From useNotifications — distinguishes replay vs listener vs background task for traces */
   guidedDelivery?: GuidedTraceDelivery;
 };
-
-function invalidateTrainingSessionQueries(sessionId: string): void {
-  queryClient.invalidateQueries({ queryKey: ['training'] });
-  queryClient.invalidateQueries({ queryKey: ['training:sessions'] });
-  queryClient.invalidateQueries({ queryKey: ['training:sessions:analytics'] });
-  queryClient.invalidateQueries({ queryKey: ['training:session', sessionId] });
-  queryClient.invalidateQueries({ queryKey: ['training:set_logs'] });
-}
 
 /**
  * Same-runtime double-delivery guard (listener + background task + replay can
@@ -303,6 +295,7 @@ export async function handleGuidedTrainingNotificationAction({
           reps,
           completedAt,
         });
+        patchSetLogInCache(queryClient, sessionItemId, { id: setLogId, exerciseId, setIndex, weight, reps, completedAt });
         let scheduleResult = work.schedule;
         if (!scheduleResult) {
           await recordSetActivity(sessionId, { completedAt, reps }, { deferReconcile: true });
@@ -336,20 +329,6 @@ export async function handleGuidedTrainingNotificationAction({
           sessionItemId,
           setIndex,
           exerciseId,
-        });
-
-        invalidateTrainingSessionQueries(sessionId);
-
-        traceGuidedTransition({
-          delivery: guidedDelivery,
-          action: 'QUERY_INVALIDATION',
-          sessionId,
-          sessionItemId,
-          exerciseId,
-          setIndex,
-          queryInvalidation: true,
-          writeOnline: wroteOnline,
-          note: `training:* after ${verb}`,
         });
 
         const { restSecondsAfterCompleted } = scheduleResult;
@@ -530,9 +509,6 @@ export async function handleGuidedTrainingNotificationAction({
         safeNavigate('App', { screen: 'Training' });
       }
 
-      queryClient.invalidateQueries({ queryKey: ['training:sessions'] });
-      queryClient.invalidateQueries({ queryKey: ['training:sessions:analytics'] });
-      queryClient.invalidateQueries({ queryKey: ['training:session', data.sessionId] });
     } catch (err: any) {
       logger.warn('[NOTIF_ACTION] NEXT_SET failed', err);
       // Rethrow so durable action queue retains this head for retry.

@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getSessionUser } from '@/lib/authUser';
 import { supabase } from './supabase';
 
 export type RoutineTemplateKind = 'meal' | 'break' | 'focus' | 'rest' | 'gym' | 'custom';
@@ -158,8 +159,7 @@ export function getLocalDateKey(date: Date = new Date()): string {
 
 export async function loadRoutineState(dateStr: string): Promise<RoutineStateByTemplate> {
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (uid) {
       const { initializeLocalDatabase } = await import('@/lib/localData/database');
       const init = await initializeLocalDatabase();
@@ -201,8 +201,7 @@ export async function loadRoutineState(dateStr: string): Promise<RoutineStateByT
 export async function saveRoutineState(dateStr: string, state: RoutineStateByTemplate): Promise<void> {
   const persistable = omitTrainingRoutineSuggestions(state);
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (uid) {
       const { initializeLocalDatabase } = await import('@/lib/localData/database');
       const init = await initializeLocalDatabase();

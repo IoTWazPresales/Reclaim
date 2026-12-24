@@ -6,7 +6,7 @@
  * - Domains `recovery_progress` and `meditation_sessions`: canonical via their repositories.
  * Deferred: timestamp reconciliation when legacy AsyncStorage and SQLite conflict.
  */
-import { supabase } from '@/lib/supabase';
+import { getSessionUser } from '@/lib/authUser';
 import type { PendingMoodCheckinV2 } from '@/lib/mood/moodOutbox';
 import type { PendingMedDose } from '@/lib/notifications/MedDoseOfflineQueue';
 import { initializeLocalDatabase, requireLocalDatabase } from '@/lib/localData/database';
@@ -14,8 +14,7 @@ import { logger } from '@/lib/logger';
 
 async function requireUserId(): Promise<string | null> {
   try {
-    const { data } = await supabase.auth.getUser();
-    return data.user?.id ?? null;
+    return (await getSessionUser())?.id ?? null;
   } catch {
     return null;
   }

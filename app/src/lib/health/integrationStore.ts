@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { initializeLocalDatabase } from '@/lib/localData/database';
 import { saveHealthIntegrationSnapshot } from '@/lib/localData/healthIntegrationSnapshotRepository';
-import { supabase } from '@/lib/supabase';
+import { getSessionUser } from '@/lib/authUser';
 
 export type IntegrationId =
   | 'google_fit'
@@ -40,9 +40,7 @@ async function loadConnections(): Promise<StoredConnections> {
 
 async function mirrorConnectionsToLocalSnapshot(connections: StoredConnections): Promise<void> {
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getSessionUser();
     if (!user) return;
     const r = await initializeLocalDatabase();
     if (!r.ok) return;

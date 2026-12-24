@@ -15,7 +15,7 @@ vi.mock('@/lib/logger', () => ({
 vi.mock('@/lib/notificationPreferences', () => ({ getNotificationPreferences: async () => ({ enabled: false }) }));
 vi.mock('@/lib/userSettings', () => ({ getUserSettings: async () => ({}) }));
 vi.mock('@/lib/sleepSettings', () => ({ loadSleepSettings: async () => ({}) }));
-vi.mock('@/lib/supabase', () => ({ supabase: { auth: { getUser: async () => ({ data: { user: null } }) } } }));
+vi.mock('@/lib/supabase', () => ({ readPersistedSession: async () => null, supabase: { auth: { getSession: async () => ({ data: { session: null }, error: null }) } } }));
 vi.mock('expo-notifications', () => ({
   SchedulableTriggerInputTypes: { DAILY: 'daily', CALENDAR: 'calendar', TIME_INTERVAL: 'timeInterval' },
   scheduleNotificationAsync: mocks.schedule,

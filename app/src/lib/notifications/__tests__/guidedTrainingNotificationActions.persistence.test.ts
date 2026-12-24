@@ -37,6 +37,7 @@ vi.mock('@/lib/training/applySetCompletion', () => ({
 vi.mock('@/lib/training/sessionQueryPatch', () => ({
   patchSessionItemPerformedInCache: (...args: unknown[]) =>
     persistMocks.patchSessionItemPerformedInCache(...args),
+  patchSetLogInCache: vi.fn(),
 }));
 
 vi.mock('@/lib/notifications/ActionIdempotencyStore', () => ({

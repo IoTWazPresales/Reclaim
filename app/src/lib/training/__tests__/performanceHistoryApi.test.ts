@@ -4,8 +4,8 @@ import catalog from '../catalog/exercises.v1.json';
 import { deriveProgressionDecision, getExerciseById } from '../engine';
 import { TRAINING_PERF_SEED_EXERCISE_IDS, loadLastSessionPerformanceSeed, loadTrainingPerformanceSeed, withTrainingPerformanceSeed } from '../trainingProgramPerformanceSeed';
 
-const mocks = vi.hoisted(() => ({ from: vi.fn(), getUser: vi.fn() }));
-vi.mock('@/lib/supabase', () => ({ supabase: { from: mocks.from, auth: { getUser: mocks.getUser } } }));
+const mocks = vi.hoisted(() => ({ from: vi.fn(), getSession: vi.fn() }));
+vi.mock('@/lib/supabase', () => ({ readPersistedSession: async () => null, supabase: { from: mocks.from, auth: { getSession: mocks.getSession } } }));
 // The API module imports unrelated device repositories; no device I/O in this test.
 vi.mock('@/lib/localData/database', () => ({ initializeLocalDatabase: vi.fn(), requireLocalDatabase: vi.fn() }));
 import { getLastExercisePerformance, getLastExercisePerformances, getRecentExercisePerformances } from '../../api';
@@ -26,7 +26,7 @@ function query(pages: Array<{ data: unknown; error: unknown }>) {
 /** Same number of tries as the app, without the waits. */
 const quick = { retryDelaysMs: [0, 0, 0] };
 const profile = { goals: { build_muscle: 1, build_strength: 0, lose_fat: 0, get_fitter: 0 }, equipment_access: ['barbell'] };
-beforeEach(() => { vi.clearAllMocks(); mocks.getUser.mockResolvedValue({ data: { user: { id: 'test-user' } }, error: null }); });
+beforeEach(() => { vi.clearAllMocks(); mocks.getSession.mockResolvedValue({ data: { session: { user: { id: 'test-user' } } }, error: null }); });
 
 describe('production API and seed boundary', () => {
   it('transports original targets and adjustment evidence through the existing API/seed', async () => {
@@ -115,7 +115,7 @@ describe('production API and seed boundary', () => {
   });
 
   it('propagates authentication failure and treats an empty requested set as absent without querying', async () => {
-    mocks.getUser.mockResolvedValue({ data: { user: null }, error: null });
+    mocks.getSession.mockResolvedValue({ data: { session: null }, error: null });
     expect((await loadTrainingPerformanceSeed(['barbell_bench_press'], quick)).status).toBe('unavailable');
     expect((await loadTrainingPerformanceSeed([], quick)).status).toBe('missing');
     expect(mocks.from).not.toHaveBeenCalled();

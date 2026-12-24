@@ -1,3 +1,7 @@
+## 2026-12-24 - One request per set, saved in the background (N-0080)
+
+`applySetCompletion` writes the set to the offline queue, sends the RPC `complete_training_set` in a per-session order (`sessionWriteQueue.ts`), then removes it from the queue. The screen and the next prompt do not wait. `offlineQueue.ts` is the only writer of the queue and changes it one step at a time. `getSessionUser()` (`lib/authUser.ts`) replaces `auth.getUser()` everywhere except `dataPrivacy.ts`. The active session query has no interval; `sessionQueryPatch.ts` keeps it current.
+
 ## 2026-12-24 - Rest alerts present first, watch Done schedules first (N-0079)
 
 `deliverGuidedRestEnd` no longer reads the server before presenting. The notification Done/Skip handler decides the set, records it in `guidedActionJournal.ts`, schedules the next prompt, then saves; a retry reuses the journal entry. `guidedSessionRead.ts` supplies the session from the query cache or the server, plus queued sets. `restAlertLog.ts` writes `guided_rest_alert`; `alertSetupRecheck.ts` rechecks permissions per build.

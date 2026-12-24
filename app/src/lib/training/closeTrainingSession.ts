@@ -16,7 +16,7 @@ import {
   consumeOpenTrainingSessionStart,
   writeTrainingExerciseSessionToHealthConnect,
 } from '@/lib/health/exerciseSessionWriter';
-import { enqueueOperation, loadOfflineQueue } from '@/lib/training/offlineQueue';
+import { enqueueOperation, loadOfflineQueue, type OfflineOperation } from '@/lib/training/offlineQueue';
 import {
   TRAINING_SESSION_BUFFER_WRITES_ENABLED,
   flushBufferedSessionWrites,
@@ -158,9 +158,13 @@ export function buildMinimalSummary(
 }
 
 /** Items as the user left them: server rows plus sets still waiting in the offline queue. */
-async function includeQueuedSets(items: TrainingSessionItemRow[]): Promise<TrainingSessionItemRow[]> {
+async function includeQueuedSets(
+  items: TrainingSessionItemRow[],
+  queuedBeforeRead: OfflineOperation[] = [],
+): Promise<TrainingSessionItemRow[]> {
   try {
-    return withQueuedSets(items, await loadOfflineQueue());
+    // A set delivered while the items were being read is in neither the rows nor the queue now.
+    return withQueuedSets(items, [...queuedBeforeRead, ...(await loadOfflineQueue())]);
   } catch (e) {
     logger.warn('[closeTrainingSession] queued sets unavailable for the summary', e);
     return items;
@@ -311,9 +315,11 @@ export async function closeTrainingSession(
   let items = input.items;
   let startedAt = input.startedAt ?? null;
   let isRun = input.run === true;
+  let queuedBeforeRead: OfflineOperation[] = [];
 
   if (!items) {
     try {
+      queuedBeforeRead = await loadOfflineQueue();
       const loaded = await withTimeout(
         getTrainingSession(input.sessionId),
         CLOSE_PHASE1_TIMEOUT_MS,
@@ -395,7 +401,7 @@ export async function closeTrainingSession(
   }
 
   const summary = buildMinimalSummary(
-    await includeQueuedSets(items),
+    await includeQueuedSets(items, queuedBeforeRead),
     startedAt,
     endedAt,
     input.existingSummary,
@@ -490,6 +496,7 @@ export async function replayQueuedClose(operation: {
   let summary = (payload.summary ?? {}) as Record<string, unknown>;
   let enrich: Parameters<typeof enrichClosedSessionInBackground>[0] | null = null;
   if (summary.closedWithoutItems === true) {
+    const queuedBeforeRead = await loadOfflineQueue();
     const loaded = await getTrainingSession(sessionId);
     if (loaded.session.ended_at) {
       await clearSessionPendingClose(sessionId);
@@ -498,7 +505,7 @@ export async function replayQueuedClose(operation: {
     const run = loaded.session.decision_trace?.run === true;
     const startedAt = loaded.session.started_at;
     summary = queuedSummary(
-      buildMinimalSummary(await includeQueuedSets(loaded.items), startedAt, payload.endedAt, summary, run),
+      buildMinimalSummary(await includeQueuedSets(loaded.items, queuedBeforeRead), startedAt, payload.endedAt, summary, run),
     );
     if (summary.discarded !== true) {
       enrich = { sessionId, startedAt, endedAt: payload.endedAt, summary, run };

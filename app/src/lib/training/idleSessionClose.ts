@@ -194,6 +194,7 @@ async function closeIfIdle(row: OpenSessionRow, deps: IdleCloseDeps): Promise<Id
   let label = row.session_type_label ?? local?.label ?? null;
   let existingSummary = row.summary ?? null;
   try {
+    const queuedBeforeRead = await loadOfflineQueue();
     const loaded = await deps.loadSession(row.id);
     if (loaded.session.ended_at != null) {
       await clearSessionActivity(row.id);
@@ -201,7 +202,7 @@ async function closeIfIdle(row: OpenSessionRow, deps: IdleCloseDeps): Promise<Id
     }
     const startedAt = loaded.session.started_at ?? rowStart;
     if (!startedAt) return null;
-    items = withQueuedSets(loaded.items, await loadOfflineQueue());
+    items = withQueuedSets(loaded.items, [...queuedBeforeRead, ...(await loadOfflineQueue())]);
     facts = activityFacts(startedAt, items, local);
     run = loaded.session.decision_trace?.run === true;
     label = (loaded.session as { session_type_label?: string | null }).session_type_label ?? label;

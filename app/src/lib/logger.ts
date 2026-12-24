@@ -3,6 +3,7 @@
  * Supports Supabase logging and optional Sentry integration
  */
 
+import { getSessionUser } from '@/lib/authUser';
 import { supabase } from './supabase';
 import { sanitizeLogPayload } from './logSanitizer';
 
@@ -149,7 +150,7 @@ async function logErrorToSupabase(
       return; // Silently skip if Supabase not configured
     }
 
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const user = await getSessionUser().catch(() => null);
     const userId = user?.id || null;
 
     // Extract error information
@@ -404,7 +405,7 @@ export const logger = {
         return;
       }
 
-      const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+      const user = await getSessionUser().catch(() => null);
       const userId = user?.id || null;
 
       const logDetails: any = {

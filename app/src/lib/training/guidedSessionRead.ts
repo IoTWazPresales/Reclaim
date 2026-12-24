@@ -16,24 +16,31 @@ import { logger } from '@/lib/logger';
 /** Longer than any planned rest. An older copy is only used when the server cannot be reached. */
 export const GUIDED_SESSION_CACHE_MAX_AGE_MS = 15 * 60_000;
 
+/**
+ * The session as the user left it: the server rows plus work still on this phone. The queue is
+ * read on both sides of the request, because a set can be delivered while the request runs.
+ */
+export async function readSessionWithLocalWork(sessionId: string): Promise<TrainingSessionQueryData> {
+  const before = await loadOfflineQueue();
+  const data = await getTrainingSession(sessionId);
+  return { ...data, items: withQueuedSets(data.items, [...before, ...(await loadOfflineQueue())]) };
+}
+
 export async function readGuidedSession(sessionId: string): Promise<TrainingSessionQueryData> {
   const key = trainingSessionQueryKey(sessionId);
   const cached = queryClient.getQueryData<TrainingSessionQueryData>(key);
   const updatedAt = queryClient.getQueryState(key)?.dataUpdatedAt ?? 0;
   const usable = !!cached && cached.items.length > 0 && !cached.session.ended_at;
 
-  let data: TrainingSessionQueryData;
-  if (usable && Date.now() - updatedAt < GUIDED_SESSION_CACHE_MAX_AGE_MS) {
-    data = cached;
-  } else {
+  if (!usable || Date.now() - updatedAt >= GUIDED_SESSION_CACHE_MAX_AGE_MS) {
     try {
-      data = await getTrainingSession(sessionId);
+      const data = await readSessionWithLocalWork(sessionId);
       queryClient.setQueryData(key, data);
+      return data;
     } catch (e) {
       if (!usable) throw e;
       logger.debug('[GUIDED_READ] server read failed, using the copy on this phone', { sessionId, error: e });
-      data = cached;
     }
   }
-  return { ...data, items: withQueuedSets(data.items, await loadOfflineQueue()) };
+  return { ...cached, items: withQueuedSets(cached.items, await loadOfflineQueue()) };
 }

@@ -20,7 +20,7 @@ import {
 } from '@/lib/notifications/trainingNotificationScheduler';
 import { getStaleSessionThresholdMs } from '@/lib/training/sessionUiConstants';
 import { logger } from '@/lib/logger';
-import { hasIntent } from '@/lib/notifications/NotificationIntentStore';
+import { getIntent, hasIntent, setIntentIfCurrent } from '@/lib/notifications/NotificationIntentStore';
 import { readGuidedSession } from '@/lib/training/guidedSessionRead';
 import { REST_COMPLETE_TITLE } from '@/lib/training/restAlertLog';
 import { mergePerformedSetSlices } from '@/lib/training/trainingSetCompletionMerge';
@@ -286,6 +286,18 @@ export async function rescheduleGuidedTrainingPendingSetNotification(
   });
 
   return key;
+}
+
+/** The next set changed during the rest (session adjustment): same alert time, new text. */
+export async function refreshGuidedRestEndPrompt(sessionId: string): Promise<boolean> {
+  const intent = await getIntent(trainingTimedIntentKey(sessionId));
+  const data = intent?.data;
+  if (!intent || data?.title !== REST_COMPLETE_TITLE || data.firedAt) return false;
+  if (!(Date.parse(String(data.scheduledAt)) > Date.now() + 1000)) return false;
+  const chain = await loadGuidedTrainingNotificationWorkChain(sessionId);
+  if (!chain.next) return false;
+  const body = formatSetPromptBody(chain.next);
+  return body !== data.body && (await setIntentIfCurrent(intent, { ...data, body }));
 }
 
 export type ScheduleGuidedTrainingSessionStartResult = {

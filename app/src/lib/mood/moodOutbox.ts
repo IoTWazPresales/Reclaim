@@ -7,7 +7,7 @@ import {
 } from '@/lib/localData/smallModuleMirrors';
 import { initializeLocalDatabase } from '@/lib/localData/database';
 import { logger } from '@/lib/logger';
-import { supabase } from '@/lib/supabase';
+import { getSessionUser } from '@/lib/authUser';
 
 export const MOOD_LEGACY_KEY_V1 = '@reclaim/mood/v1';
 export const MOOD_PENDING_KEY_V2 = '@reclaim/mood/v2/pendingCheckins';
@@ -77,8 +77,7 @@ async function alignLegacyPendingMoodAsyncStorage(rows: PendingMoodCheckinV2[]):
 
 export async function loadPendingMoodCheckins(): Promise<PendingMoodCheckinV2[]> {
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (uid) {
       const init = await initializeLocalDatabase();
       if (init.ok) {
@@ -114,8 +113,7 @@ export async function loadPendingMoodCheckins(): Promise<PendingMoodCheckinV2[]>
   if (fromAsOnly !== null) return fromAsOnly;
 
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (!uid) return [];
     const restored = await loadMoodPendingMirrorForUser(uid);
     if (restored.length === 0) return [];
@@ -132,8 +130,7 @@ export async function loadPendingMoodCheckins(): Promise<PendingMoodCheckinV2[]>
 
 export async function savePendingMoodCheckins(rows: PendingMoodCheckinV2[]): Promise<void> {
   try {
-    const { data } = await supabase.auth.getUser();
-    const uid = data.user?.id;
+    const uid = (await getSessionUser())?.id;
     if (uid) {
       await replaceMoodPendingMirror(rows);
     }

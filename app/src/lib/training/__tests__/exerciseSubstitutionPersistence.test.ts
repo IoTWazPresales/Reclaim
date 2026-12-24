@@ -5,8 +5,8 @@ import { withSessionItemMutationLock } from '../sessionItemMutationLock';
 import { buildSetLogQueuePayload } from '../runtime/payloadBuilder';
 import type { TrainingSessionItemRow } from '@/lib/api';
 
-const mocks = vi.hoisted(() => ({ from: vi.fn(), getUser: vi.fn(), queue: vi.fn() }));
-vi.mock('@/lib/supabase', () => ({ supabase: { from: mocks.from, auth: { getUser: mocks.getUser } } }));
+const mocks = vi.hoisted(() => ({ from: vi.fn(), getSession: vi.fn(), queue: vi.fn() }));
+vi.mock('@/lib/supabase', () => ({ readPersistedSession: async () => null, supabase: { from: mocks.from, auth: { getSession: mocks.getSession } } }));
 vi.mock('@/lib/localData/database', () => ({ initializeLocalDatabase: vi.fn(), requireLocalDatabase: vi.fn() }));
 vi.mock('../offlineQueue', () => ({ loadOfflineQueue: mocks.queue }));
 import { updateTrainingSessionItem, getTrainingSession, logTrainingSet } from '../../api';
@@ -50,7 +50,7 @@ function setup() {
   });
 }
 beforeEach(() => {
-  vi.clearAllMocks(); mocks.getUser.mockResolvedValue({ data: { user: { id: 'user' } }, error: null }); mocks.queue.mockResolvedValue([]);
+  vi.clearAllMocks(); mocks.getSession.mockResolvedValue({ data: { session: { user: { id: 'user' } } }, error: null }); mocks.queue.mockResolvedValue([]);
   session = { id: 'session', user_id: 'user', ended_at: null };
   row = { id: 'item', session_id: 'session', exercise_id: 'barbell_bench_press', order_index: 0, performed: null, skipped: false, created_at: '2026-10-15T10:00:00Z',
     autoregulation_adjustments: { 1: { weightDelta: -10, repsDelta: -2, reason: 'old exercise', appliedAt: '' } },

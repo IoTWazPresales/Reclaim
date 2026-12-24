@@ -49,6 +49,7 @@ vi.mock('@/lib/training/applySetCompletion', () => ({
 }));
 
 vi.mock('@/lib/training/sessionQueryPatch', () => ({
+  patchSetLogInCache: vi.fn(),
   patchSessionItemPerformedInCache: (...args: unknown[]) =>
     staleMocks.patchSessionItemPerformedInCache(...args),
 }));

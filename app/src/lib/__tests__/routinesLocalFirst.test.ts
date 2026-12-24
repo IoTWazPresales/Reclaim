@@ -21,8 +21,8 @@ const hoisted = vi.hoisted(() => {
       routineRows.set(`${uid}|${day}`, payload);
     }),
   };
-  const getUser = vi.fn();
-  return { routineRows, mockDb, getUser };
+  const getSession = vi.fn();
+  return { routineRows, mockDb, getSession };
 });
 
 vi.mock('@/lib/localData/database', () => ({
@@ -36,9 +36,10 @@ vi.mock('@/lib/localData/database', () => ({
 }));
 
 vi.mock('../supabase', () => ({
+  readPersistedSession: async () => null,
   supabase: {
     auth: {
-      getUser: (...args: unknown[]) => hoisted.getUser(...args),
+      getSession: (...args: unknown[]) => hoisted.getSession(...args),
     },
   },
 }));
@@ -142,12 +143,12 @@ describe('loadRoutineState / saveRoutineState', () => {
     hoisted.routineRows.clear();
     hoisted.mockDb.getFirstAsync.mockClear();
     hoisted.mockDb.runAsync.mockClear();
-    hoisted.getUser.mockReset();
+    hoisted.getSession.mockReset();
     vi.resetModules();
   });
 
   it('signed-in: reads canonical SQLite before legacy AsyncStorage when both differ', async () => {
-    hoisted.getUser.mockResolvedValue({ data: { user: { id: 'u-sig' } } });
+    hoisted.getSession.mockResolvedValue({ data: { session: { user: { id: 'u-sig' } } }, error: null });
     const day = '2026-05-10';
     const canonical: RoutineStateByTemplate = {
       breakfast: { templateId: 'breakfast', state: 'accepted' },
@@ -166,7 +167,7 @@ describe('loadRoutineState / saveRoutineState', () => {
   });
 
   it('signed-in: save writes SQLite before AsyncStorage compatibility key', async () => {
-    hoisted.getUser.mockResolvedValue({ data: { user: { id: 'u-save' } } });
+    hoisted.getSession.mockResolvedValue({ data: { session: { user: { id: 'u-save' } } }, error: null });
     const day = '2026-05-11';
     const state: RoutineStateByTemplate = {
       dinner: { templateId: 'dinner', state: 'skipped' },
@@ -186,7 +187,7 @@ describe('loadRoutineState / saveRoutineState', () => {
   });
 
   it('offline / no user: reads AsyncStorage without SQLite', async () => {
-    hoisted.getUser.mockResolvedValue({ data: { user: null } });
+    hoisted.getSession.mockResolvedValue({ data: { session: null }, error: null });
     const day = '2026-05-12';
     const legacy: RoutineStateByTemplate = {
       walk_break: { templateId: 'walk_break', state: 'accepted' },
@@ -200,7 +201,7 @@ describe('loadRoutineState / saveRoutineState', () => {
   });
 
   it('migrates legacy AsyncStorage into SQLite on first signed-in load', async () => {
-    hoisted.getUser.mockResolvedValue({ data: { user: { id: 'u-mig' } } });
+    hoisted.getSession.mockResolvedValue({ data: { session: { user: { id: 'u-mig' } } }, error: null });
     const day = '2026-05-13';
     const legacy: RoutineStateByTemplate = {
       lunch: { templateId: 'lunch', state: 'accepted' },
@@ -215,7 +216,7 @@ describe('loadRoutineState / saveRoutineState', () => {
   });
 
   it('load omits leftover training_* keys from canonical SQLite', async () => {
-    hoisted.getUser.mockResolvedValue({ data: { user: { id: 'u-strip' } } });
+    hoisted.getSession.mockResolvedValue({ data: { session: { user: { id: 'u-strip' } } }, error: null });
     const day = '2026-05-14';
     const mixed: RoutineStateByTemplate = {
       breakfast: { templateId: 'breakfast', state: 'accepted' },
@@ -235,7 +236,7 @@ describe('loadRoutineState / saveRoutineState', () => {
   });
 
   it('save drops leftover training_* keys from SQLite and AsyncStorage', async () => {
-    hoisted.getUser.mockResolvedValue({ data: { user: { id: 'u-drop' } } });
+    hoisted.getSession.mockResolvedValue({ data: { session: { user: { id: 'u-drop' } } }, error: null });
     const day = '2026-05-15';
     const mixed: RoutineStateByTemplate = {
       dinner: { templateId: 'dinner', state: 'skipped' },

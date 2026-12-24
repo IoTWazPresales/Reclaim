@@ -44,9 +44,10 @@ const moodState = {
 };
 
 vi.mock('@/lib/supabase', () => ({
+  readPersistedSession: vi.fn(async () => null),
   supabase: {
     auth: {
-      getUser: vi.fn(async () => ({ data: { user: { id: 'user-1' } }, error: null })),
+      getSession: vi.fn(async () => ({ data: { session: { user: { id: 'user-1' } } }, error: null })),
     },
     from: vi.fn((table: string) => {
       if (table === 'mood_entries') {

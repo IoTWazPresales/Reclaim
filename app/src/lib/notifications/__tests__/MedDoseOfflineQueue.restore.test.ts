@@ -32,9 +32,10 @@ vi.mock('@/lib/localData/smallModuleMirrors', () => ({
 }));
 
 vi.mock('@/lib/supabase', () => ({
+  readPersistedSession: vi.fn(async () => null),
   supabase: {
     auth: {
-      getUser: vi.fn(async () => ({ data: { user: { id: 'test-user-1' } } })),
+      getSession: vi.fn(async () => ({ data: { session: { user: { id: 'test-user-1' } } }, error: null })),
     },
   },
 }));

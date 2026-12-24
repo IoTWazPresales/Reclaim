@@ -3,7 +3,6 @@ import { Platform, AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logger } from '../logger';
-import { supabase } from '../supabase';
 import { getNotificationPreferences } from '../notificationPreferences';
 import { getUserSettings } from '../userSettings';
 import { loadSleepSettings } from '../sleepSettings';
@@ -1123,7 +1122,6 @@ async function runReconcileImmediate(): Promise<void> {
       removed_count: removedCount,
     });
 
-    logReconciliationEvent(desiredByKey.size).catch((e) => { if (__DEV__) logger.debug('[NotificationScheduler]', e); });
   } catch (error) {
     logger.error('[NotificationScheduler] Failed to reconcile notifications:', error);
   } finally {
@@ -1201,23 +1199,5 @@ export async function getNotificationDiagnostics() {
   } catch (error) {
     logger.warn('[NotificationScheduler] Failed to get diagnostics:', error);
     return null;
-  }
-}
-
-async function logReconciliationEvent(count: number): Promise<void> {
-  try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
-
-    await supabase.from('notification_events').insert({
-      user_id: user.id,
-      event_type: 'reconcile',
-      notification_count: count,
-      created_at: new Date().toISOString(),
-    });
-  } catch {
-    // ignore analytics failures
   }
 }

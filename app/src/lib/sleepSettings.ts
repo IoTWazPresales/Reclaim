@@ -1,3 +1,4 @@
+import { getSessionUser } from '@/lib/authUser';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { upsertSleepPrefs } from '@/lib/api';
 
@@ -71,8 +72,7 @@ export async function saveSleepSettings(next: Partial<SleepSettings>) {
   
   // Also sync to Supabase sleep_prefs table
   try {
-    const { supabase } = await import('@/lib/supabase');
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getSessionUser();
     if (user) {
       // Map SleepSettings format to SleepPrefs format
       const prefs: any = {

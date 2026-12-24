@@ -23,9 +23,10 @@ vi.mock('@react-native-async-storage/async-storage', () => {
 });
 
 vi.mock('@/lib/supabase', () => ({
+  readPersistedSession: vi.fn(async () => null),
   supabase: {
     auth: {
-      getUser: vi.fn(async () => ({ data: { user: null } })),
+      getSession: vi.fn(async () => ({ data: { session: null }, error: null })),
     },
   },
 }));

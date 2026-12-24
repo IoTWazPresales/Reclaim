@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { getSessionUser } from '@/lib/authUser';
 import { markOnboardingComplete } from '@/lib/onboardingService';
 import { logger } from '@/lib/logger';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -11,7 +11,7 @@ import { clearOnboardingMoodSavedHint, clearOnboardingStep } from '@/lib/onboard
 export async function completeOnboarding(): Promise<void> {
   let userId: string | null = null;
   try {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getSessionUser();
     userId = user?.id ?? null;
   } catch (e: any) {
     logger.warn('[completeOnboarding] getUser failed:', e?.message);
@@ -31,7 +31,7 @@ export async function completeOnboarding(): Promise<void> {
     }
   } else {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getSessionUser();
       if (user) {
         await markOnboardingComplete(user.id);
         await clearOnboardingStep(user.id);
