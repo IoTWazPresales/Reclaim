@@ -26,6 +26,8 @@ export type ApplySetCompletionInput = {
   reps: number;
   rpe?: number;
   completedAt?: string;
+  /** Keep the id across attempts of the same tap. */
+  setLogId?: string;
 };
 
 export type ApplySetCompletionResult = {
@@ -89,16 +91,19 @@ export async function applySetCompletion(
 
 async function applySetCompletionLocked(input: ApplySetCompletionInput): Promise<ApplySetCompletionResult> {
   const completedAt = input.completedAt ?? new Date().toISOString();
-  const setLogPayload = buildSetLogPayload(
-    input.sessionItemId,
-    input.sessionId,
-    input.exerciseId,
-    input.setIndex,
-    input.weight,
-    input.reps,
-    input.rpe,
-    completedAt,
-  );
+  const setLogPayload = {
+    ...buildSetLogPayload(
+      input.sessionItemId,
+      input.sessionId,
+      input.exerciseId,
+      input.setIndex,
+      input.weight,
+      input.reps,
+      input.rpe,
+      completedAt,
+    ),
+    ...(input.setLogId ? { id: input.setLogId } : {}),
+  };
 
   const performedSlice = {
     setIndex: setLogPayload.setIndex,

@@ -1,3 +1,7 @@
+## 2026-12-24 - Rest alerts present first, watch Done schedules first (N-0079)
+
+`deliverGuidedRestEnd` no longer reads the server before presenting. The notification Done/Skip handler decides the set, records it in `guidedActionJournal.ts`, schedules the next prompt, then saves; a retry reuses the journal entry. `guidedSessionRead.ts` supplies the session from the query cache or the server, plus queued sets. `restAlertLog.ts` writes `guided_rest_alert`; `alertSetupRecheck.ts` rechecks permissions per build.
+
 ## 2026-12-24 - Progression survives failed reads and open sessions (N-0078)
 
 `loadTrainingPerformanceSeed` retries, keeps the last good read in the local cache and says when it has neither; `trainingPlanGate.ts` then stops planning and Training offers Retry or the previous prescriptions. `lastLoggedLoad` (progression.ts) stops a 0 kg / confirm-load prescription after any logged load. `performanceHistory.ts` counts a fully logged exercise in an open session after 5 h, except the session on screen. `sessionCloseSignal.ts` puts closes into the plan's history token, so a plan cannot be started from a read made before the idle close.

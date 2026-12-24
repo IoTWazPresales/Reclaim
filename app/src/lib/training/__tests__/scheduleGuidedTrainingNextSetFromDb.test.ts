@@ -18,6 +18,10 @@ vi.mock('@/lib/api', () => ({
   getTrainingSession: (...args: unknown[]) => apiMocks.getTrainingSession(...args),
 }));
 
+vi.mock('@/lib/training/guidedSessionRead', () => ({
+  readGuidedSession: (...args: unknown[]) => apiMocks.getTrainingSession(...args),
+}));
+
 vi.mock('@/lib/notifications/trainingNotificationScheduler', () => ({
   scheduleTrainingNowPrompt: (...args: unknown[]) => apiMocks.scheduleTrainingNowPrompt(...args),
   scheduleTrainingTimedPrompt: (...args: unknown[]) =>

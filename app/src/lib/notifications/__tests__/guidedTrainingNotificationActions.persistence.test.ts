@@ -15,6 +15,14 @@ const persistMocks = vi.hoisted(() => ({
   getIntent: vi.fn(async (_key?: string): Promise<any> => null),
 }));
 
+const disk = vi.hoisted(() => new Map<string, string>());
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: {
+    getItem: vi.fn(async (key: string) => disk.get(key) ?? null),
+    setItem: vi.fn(async (key: string, value: string) => { disk.set(key, value); }),
+    removeItem: vi.fn(async (key: string) => { disk.delete(key); }),
+  },
+}));
 vi.mock('@/lib/training/idleSessionClose', () => ({
   recordSetActivity: vi.fn(async () => undefined),
 }));
@@ -115,6 +123,7 @@ function chainWithNext(overrides?: Partial<NonNullable<any>>) {
 describe('guidedTrainingNotificationActions persistence (fire-time derivation)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    disk.clear();
     persistMocks.applySetCompletion.mockResolvedValue({
       wroteOnline: true,
       completedAt: '2026-06-24T12:00:00.000Z',
@@ -156,10 +165,10 @@ describe('guidedTrainingNotificationActions persistence (fire-time derivation)',
       action: 'SET_DONE', key: 'adjusted-watch-done', response,
       data: stalePayload,
     });
-    expect(persistMocks.applySetCompletion).toHaveBeenCalledWith({
+    expect(persistMocks.applySetCompletion).toHaveBeenCalledWith(expect.objectContaining({
       sessionId: 'sess-1', sessionItemId: 'item-1', exerciseId: exercise.id,
       setIndex: 2, weight: 95, reps: 8,
-    });
+    }));
   });
 
   it('SET_DONE completes the DB-derived pending set (payload carries no set identity)', async () => {
@@ -172,14 +181,14 @@ describe('guidedTrainingNotificationActions persistence (fire-time derivation)',
 
     expect(handled).toBe(true);
     expect(persistMocks.loadGuidedTrainingNotificationWorkChain).toHaveBeenCalledWith('sess-1');
-    expect(persistMocks.applySetCompletion).toHaveBeenCalledWith({
+    expect(persistMocks.applySetCompletion).toHaveBeenCalledWith(expect.objectContaining({
       sessionId: 'sess-1',
       sessionItemId: 'item-1',
       exerciseId: 'bench',
       setIndex: 1,
       weight: 50,
       reps: 8,
-    });
+    }));
     expect(persistMocks.patchSessionItemPerformedInCache).toHaveBeenCalled();
   });
 
@@ -206,7 +215,7 @@ describe('guidedTrainingNotificationActions persistence (fire-time derivation)',
     expect(processed.has(action.key)).toBe(true);
   });
 
-  it('SKIP_SET persists through applySetSkip on the derived target before scheduling', async () => {
+  it('SKIP_SET schedules the next prompt, then persists the derived target through applySetSkip', async () => {
     const handled = await handleGuidedTrainingNotificationAction({
       action: 'SKIP_SET',
       key: 'skip-key',
@@ -215,16 +224,16 @@ describe('guidedTrainingNotificationActions persistence (fire-time derivation)',
     });
 
     expect(handled).toBe(true);
-    expect(persistMocks.applySetSkip).toHaveBeenCalledWith({
+    expect(persistMocks.applySetSkip).toHaveBeenCalledWith(expect.objectContaining({
       sessionId: 'sess-1',
       sessionItemId: 'item-1',
       exerciseId: 'bench',
       setIndex: 1,
-    });
+    }));
     const skipOrder = persistMocks.applySetSkip.mock.invocationCallOrder[0];
     const scheduleOrder =
       persistMocks.scheduleGuidedTrainingAfterSetPersist.mock.invocationCallOrder[0];
-    expect(skipOrder).toBeLessThan(scheduleOrder);
+    expect(scheduleOrder).toBeLessThan(skipOrder);
   });
 
   it('SET_DONE marks the response key processed AFTER persisting (retry-safe)', async () => {
@@ -238,6 +247,48 @@ describe('guidedTrainingNotificationActions persistence (fire-time derivation)',
     const markOrder = persistMocks.markActionProcessed.mock.invocationCallOrder[0];
     const persistOrder = persistMocks.applySetCompletion.mock.invocationCallOrder[0];
     expect(persistOrder).toBeLessThan(markOrder);
+  });
+
+  it('claims, schedules and reconciles, then persists, then marks processed', async () => {
+    const order: string[] = [];
+    persistMocks.wasActionProcessed.mockImplementation(async () => { order.push('claim'); return false; });
+    persistMocks.scheduleGuidedTrainingAfterSetPersist.mockImplementation(async () => {
+      order.push('intents');
+      return { restSecondsAfterCompleted: 90, sessionComplete: false, nextSetIndex: 2, nextExerciseId: 'bench', nextSessionItemId: 'item-1' };
+    });
+    persistMocks.reconcileNotifications.mockImplementation(async () => { order.push('reconcile'); });
+    persistMocks.applySetCompletion.mockImplementation(async () => { order.push('persist'); return { wroteOnline: true }; });
+    persistMocks.markActionProcessed.mockImplementation(async () => { order.push('processed'); });
+    await handleGuidedTrainingNotificationAction({
+      action: 'SET_DONE', key: 'k-order', response, data: { type: 'TRAINING_SET', sessionId: 'sess-1' },
+    });
+    expect(order).toEqual(['claim', 'intents', 'reconcile', 'persist', 'processed']);
+    expect(persistMocks.scheduleGuidedTrainingAfterSetPersist).toHaveBeenCalledWith(
+      expect.objectContaining({ performed: expect.objectContaining({ weight: 50, reps: 8 }) }),
+      { deferReconcile: true },
+    );
+  });
+
+  it('a retry after a failed save writes the same set under the same id and does not restart the rest', async () => {
+    const tap = {
+      action: 'SET_DONE', key: 'k-retry', response,
+      data: { type: 'TRAINING_SET' as const, sessionId: 'sess-1', issuedAt: 'first' },
+    };
+    persistMocks.getIntent.mockImplementation(async () => ({ data: { issuedAt: 'first' } }));
+    persistMocks.applySetCompletion.mockRejectedValueOnce(new Error('storage full'));
+    await expect(handleGuidedTrainingNotificationAction(tap)).rejects.toThrow('storage full');
+
+    // The prompt and the derived target have both moved on to set 2.
+    persistMocks.getIntent.mockImplementation(async () => ({ data: { issuedAt: 'second' } }));
+    persistMocks.loadGuidedTrainingNotificationWorkChain.mockResolvedValue(chainWithNext({ setIndex: 2 }));
+    await handleGuidedTrainingNotificationAction(tap);
+
+    const [first, second] = persistMocks.applySetCompletion.mock.calls.map(([input]) => input);
+    expect(second).toEqual(first);
+    expect(second.setIndex).toBe(1);
+    expect(persistMocks.scheduleGuidedTrainingAfterSetPersist).toHaveBeenCalledTimes(1);
+    expect(persistMocks.markActionProcessed).toHaveBeenCalledTimes(1);
+    persistMocks.getIntent.mockImplementation(async () => null);
   });
 
   it('SET_DONE with mismatched issuedAt does not persist', async () => {

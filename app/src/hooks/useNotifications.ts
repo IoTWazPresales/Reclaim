@@ -43,6 +43,7 @@ import {
   applyDuplicateProcessedDismiss,
   applyFinallyResponseDismiss,
 } from '@/lib/notifications/guidedDuplicateDismiss';
+import { logRestAlertFromNotification } from '@/lib/training/restAlertLog';
 import { runIdleClosePass } from '@/lib/training/idleSessionClose';
 import { invalidateQueriesAfterMedDoseReplay } from '@/lib/sync/postReplayQueryInvalidation';
 import type { GuidedTraceDelivery } from '@/lib/training/guidedTransitionTrace';
@@ -265,6 +266,7 @@ async function processNotificationResponse(
   try {
   // BODY TAP → open deep-link first (if provided), else route by type/dest
   if (action === Notifications.DEFAULT_ACTION_IDENTIFIER) {
+    logRestAlertFromNotification(response.notification);
     const rawData = response.notification.request.content.data as any;
     const url: string | undefined = rawData?.url;
 
@@ -513,8 +515,8 @@ async function ingestLastNotificationResponseIfAny(
     }
     try {
       await Notifications.clearLastNotificationResponseAsync();
-    } catch {
-      /* non-blocking */
+    } catch (err) {
+      if (__DEV__) logger.debug('[NOTIF_ACTION] clear last response failed', err);
     }
   }
   await drainGuidedNotificationActionQueue((queued) =>
@@ -677,6 +679,7 @@ export function useNotifications() {
     // so both do not stack — they use separate OS ids by design. Also write firedAt on
     // training_at so reconcile will not cancel a late OS alarm via past-due plan drop.
     const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
+      logRestAlertFromNotification(notification);
       try {
         const data = notification.request.content.data as Record<string, any> | undefined;
         const sessionId = typeof data?.sessionId === 'string' ? data.sessionId : null;
@@ -745,6 +748,10 @@ export function useNotifications() {
             logger.warn('[NOTIF_ACTION] Failed to process queued response', err);
           }
         })();
+        // Rest alerts Android showed while no JavaScript was running are still in the tray.
+        Notifications.getPresentedNotificationsAsync()
+          .then((shown) => shown.forEach(logRestAlertFromNotification))
+          .catch((e) => { if (__DEV__) logger.debug('[useNotifications] presented alerts read failed', e); });
         // Close a session nobody has logged to for 90 minutes, wherever the app was opened.
         void runIdleClosePass().catch((e) => {
           logger.warn('[IDLE_CLOSE] foreground check failed', e);

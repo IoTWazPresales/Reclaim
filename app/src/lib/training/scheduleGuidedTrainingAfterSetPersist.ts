@@ -1,6 +1,6 @@
 /**
- * After a set is persisted, load session from DB and schedule the session's
- * notification prompts from derived pending work (DB SSOT).
+ * After a set is done, schedule the session's notification prompts from derived pending work.
+ * The set may still be on its way to the server: the caller passes it as `performed`.
  *
  * Notifications are dumb triggers: sessionId + action verb + display strings.
  * Display strings are rebuilt from the DB chain on every transition — there is
@@ -21,6 +21,9 @@ import {
 import { getStaleSessionThresholdMs } from '@/lib/training/sessionUiConstants';
 import { logger } from '@/lib/logger';
 import { hasIntent } from '@/lib/notifications/NotificationIntentStore';
+import { readGuidedSession } from '@/lib/training/guidedSessionRead';
+import { REST_COMPLETE_TITLE } from '@/lib/training/restAlertLog';
+import { mergePerformedSetSlices } from '@/lib/training/trainingSetCompletionMerge';
 import { getExerciseById } from '@/lib/training/engine';
 import { formatPlannedSetSummary } from '@/lib/training/loadDisplayFormat';
 import {
@@ -36,6 +39,8 @@ export type ScheduleGuidedTrainingAfterSetPersistInput = {
   completedSessionItemId: string;
   completedSetIndex: number;
   rpe?: number;
+  /** The completed set, when it may not be saved yet. */
+  performed?: { weight: number; reps: number; completedAt: string };
 };
 
 export type ScheduleGuidedTrainingAfterSetPersistResult = {
@@ -78,7 +83,22 @@ export async function scheduleGuidedTrainingAfterSetPersist(
   input: ScheduleGuidedTrainingAfterSetPersistInput,
   options?: { deferReconcile?: boolean },
 ): Promise<ScheduleGuidedTrainingAfterSetPersistResult> {
-  const { session, items } = await getTrainingSession(input.sessionId);
+  const { session, items: savedItems } = await readGuidedSession(input.sessionId);
+  const { performed } = input;
+  const items = performed
+    ? savedItems.map((item) =>
+        item.id === input.completedSessionItemId
+          ? {
+              ...item,
+              performed: {
+                sets: mergePerformedSetSlices(item.performed?.sets ?? [], [
+                  { setIndex: input.completedSetIndex, ...performed },
+                ]),
+              },
+            }
+          : item,
+      )
+    : savedItems;
   const startExerciseIndex =
     typeof session?.current_exercise_index === 'number' ? session.current_exercise_index : 0;
   const chain = buildNotificationWorkChain(items, { startExerciseIndex });
@@ -144,7 +164,7 @@ export async function scheduleGuidedTrainingAfterSetPersist(
       {
         sessionId: input.sessionId,
         kind: 'set',
-        title: 'Rest complete',
+        title: REST_COMPLETE_TITLE,
         body: formatSetPromptBody(chain.next),
         fireAtMs: restEndsAtMs,
       },
@@ -174,11 +194,11 @@ export async function scheduleGuidedTrainingAfterSetPersist(
   };
 }
 
-/** Load pending work chain from persisted session (DB SSOT + session cursor). */
+/** Pending work chain from the session rows, unsaved sets included, and the session cursor. */
 export async function loadGuidedTrainingNotificationWorkChain(
   sessionId: string,
 ): Promise<NotificationWorkChain> {
-  const { items, session } = await getTrainingSession(sessionId);
+  const { items, session } = await readGuidedSession(sessionId);
   const startExerciseIndex =
     typeof session?.current_exercise_index === 'number' ? session.current_exercise_index : 0;
   return buildNotificationWorkChain(items, { startExerciseIndex });
@@ -251,7 +271,7 @@ export async function rescheduleGuidedTrainingPendingSetNotification(
     {
       sessionId,
       kind: 'set',
-      title: 'Rest complete',
+      title: REST_COMPLETE_TITLE,
       body: formatSetPromptBody(chain.next),
       fireAtMs: Date.now() + Math.max(1, Math.floor(remainingSeconds)) * 1000,
     },
@@ -331,8 +351,8 @@ export async function scheduleGuidedTrainingSessionStart(
           firstExerciseId: first.exerciseId,
         };
       }
-    } catch {
-      // non-blocking — proceed to schedule
+    } catch (e) {
+      logger.debug('[GUIDED_SCHEDULE] prompt check failed, scheduling anyway', { sessionId, error: e });
     }
   }
 

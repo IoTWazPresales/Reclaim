@@ -118,9 +118,40 @@ export function tickGuidedRestEndTimers(nowMs: number = Date.now()): void {
   }
 }
 
+/** Closed on this phone. No network: the alert must not wait for a server read. */
+async function sessionEndedLocally(sessionId: string): Promise<boolean> {
+  try {
+    const { closedSinceLaunch } = await import('@/lib/training/sessionCloseSignal');
+    if (closedSinceLaunch(sessionId)) return true;
+    const { hasPendingClose } = await import('@/lib/training/closeTrainingSession');
+    return await hasPendingClose(sessionId);
+  } catch (err) {
+    logger.warn('[GUIDED_REST_END_TIMER] local end check failed, presenting', { sessionId, error: err });
+    return false;
+  }
+}
+
+/** After the alert: a session ended elsewhere loses its prompts. An unreachable server changes nothing. */
+export async function dismissRestEndIfSessionEnded(sessionId: string): Promise<boolean> {
+  try {
+    const { getTrainingSession } = await import('@/lib/api');
+    const { session } = await getTrainingSession(sessionId);
+    if (!(session as { ended_at?: string | null } | null)?.ended_at) return false;
+    const { clearTrainingPromptIntentsForSession } = await import(
+      '@/lib/notifications/trainingNotificationScheduler'
+    );
+    await clearTrainingPromptIntentsForSession(sessionId);
+    logger.debug('[GUIDED_REST_END_TIMER] session already ended, alert dismissed', { sessionId });
+    return true;
+  } catch (err) {
+    logger.debug('[GUIDED_REST_END_TIMER] server check after the alert failed', { sessionId, error: err });
+    return false;
+  }
+}
+
 /**
- * Promote the timed intent that was current before the session read.
- * A replacement or a cleared intent during that read is not written back.
+ * Present the rest-end alert from what is on the phone, then check the server.
+ * A replaced or cleared intent is not written back.
  * The now-slot is dismissed only when it is still that same prompt.
  */
 export async function deliverGuidedRestEnd(sessionId: string, expectedFireAtMs: number): Promise<boolean> {
@@ -140,19 +171,7 @@ export async function deliverGuidedRestEnd(sessionId: string, expectedFireAtMs: 
   const data = intent?.data as Record<string, any> | undefined;
   const intentScheduledAtMs = data?.scheduledAt ? Date.parse(String(data.scheduledAt)) : null;
 
-  let sessionEnded = false;
-  try {
-    const { getTrainingSession } = await import('@/lib/api');
-    const { session } = await getTrainingSession(sessionId);
-    sessionEnded = !!(session as { ended_at?: string | null } | null)?.ended_at;
-  } catch (err) {
-    if (__DEV__) {
-      logger.debug('[GUIDED_REST_END_TIMER] session read failed — continue from intent', {
-        sessionId,
-        error: err,
-      });
-    }
-  }
+  const sessionEnded = await sessionEndedLocally(sessionId);
 
   if (
     !intent
@@ -175,7 +194,7 @@ export async function deliverGuidedRestEnd(sessionId: string, expectedFireAtMs: 
 
   const promoted = await setIntentIfCurrent(intent, { ...data, deliverNow: true });
   if (!promoted) {
-    logger.debug('[GUIDED_REST_END_TIMER] skip present — intent changed during session read', {
+    logger.debug('[GUIDED_REST_END_TIMER] skip present — intent changed meanwhile', {
       sessionId,
     });
     return false;
@@ -186,11 +205,30 @@ export async function deliverGuidedRestEnd(sessionId: string, expectedFireAtMs: 
     '@/lib/notifications/trainingNotificationScheduler'
   );
   await reconcileNotifications();
+  void reportRestEnd(data);
+  void dismissRestEndIfSessionEnded(sessionId);
   const nowAfter = promptIdentityFromIntent(await getIntent(nowKey));
   if (shouldDismissNowSlotAfterTimedDelivery(nowBefore, nowAfter)) {
     await dismissTrainingNowPresented(sessionId);
   }
   return true;
+}
+
+async function reportRestEnd(data: Record<string, any> | undefined): Promise<void> {
+  const presentedAtMs = Date.now();
+  try {
+    const { REST_COMPLETE_TITLE, logRestAlert } = await import('@/lib/training/restAlertLog');
+    // The same timer also delivers the first set after the prep countdown.
+    if (data?.title !== REST_COMPLETE_TITLE) return;
+    logRestAlert({
+      sessionId: String(data.sessionId),
+      scheduledAt: String(data.scheduledAt),
+      presentedAtMs,
+      source: 'fgs_timer',
+    });
+  } catch (err) {
+    logger.warn('[GUIDED_REST_END_TIMER] delivery log failed', err);
+  }
 }
 
 async function fireGuidedRestEndTimer(sessionId: string, expectedFireAtMs: number): Promise<void> {

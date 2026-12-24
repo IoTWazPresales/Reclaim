@@ -10,6 +10,8 @@ Durable resume file. Next session: start at the first unfinished node below. Do 
 
 ## Resume pointer
 
+- **N-0079 watch and phone alerts, 2026-12-24:** rest alert presents before any network read; Done from the watch schedules the next prompt before saving, with a journal so a retry saves the same set; permissions rechecked after every update; one `guided_rest_alert` log row per rest end. Full 1814 pass, types 0. Device checks pending. [Evidence](../training/recovery/evidence/training-fixes-20261224.md). Next: N-0080 (RPC `complete_training_set` is already applied live).
+
 - **N-0078 progression cannot be reset or blocked, 2026-12-24:** history with retries and a stored last good copy, no baseline plan when history is missing, no 0 kg after a logged load, finished exercises in stale open sessions count, plan order close -> history -> plan. December regression fixture gives the expected six prescriptions with sessions closed or open. Full 1800 pass, types 0, dual 31, catalogue 357. Device checks pending. [Evidence](../training/recovery/evidence/training-fixes-20261224.md). Next: N-0079.
 
 - **N-0077 workouts close properly, 2026-12-24:** idle close at 90 min after the last logged set through `closeTrainingSession` (foreground-service tick, foreground, Training open), "Finish workout?" intent at 20 min, zero-set sessions discarded, Reopen for the rest of the day, offline close replay. Full 1783 pass, types 0, dual 31, catalogue 357. Device checks pending. [Evidence](../training/recovery/evidence/training-fixes-20261224.md). Next: N-0078 to N-0083 in order (one package, one build).
@@ -889,3 +891,5 @@ Durable resume file. Next session: start at the first unfinished node below. Do 
 - `2026-12-24T14:46:45Z` run `R20261224CLOSE` — node.lease.acquire N-0077 lease acquired
 - `2026-12-24T15:06:23Z` run `R20261224CLOSE` — evidence.add EV-0076 for N-0077 @ b51639f9aa903c1be6ed2b3b6f09a6aff3e320c3 (docs/training/recovery/evidence/training-fixes-20261224.md)
 - `2026-12-24T15:06:27Z` run `R20261224CLOSE` — node.lease.acquire N-0078 lease acquired
+- `2026-12-24T15:26:13Z` run `R20261224CLOSE` — evidence.add EV-0077 for N-0078 @ 541dc9383e86b1ad91971f359372a2478e2ec700 (docs/training/recovery/evidence/training-fixes-20261224.md)
+- `2026-12-24T15:26:18Z` run `R20261224CLOSE` — node.lease.acquire N-0079 lease acquired

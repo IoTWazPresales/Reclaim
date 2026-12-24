@@ -29,6 +29,14 @@ const staleMocks = vi.hoisted(() => {
   };
 });
 
+const disk = vi.hoisted(() => new Map<string, string>());
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: {
+    getItem: vi.fn(async (key: string) => disk.get(key) ?? null),
+    setItem: vi.fn(async (key: string, value: string) => { disk.set(key, value); }),
+    removeItem: vi.fn(async (key: string) => { disk.delete(key); }),
+  },
+}));
 vi.mock('@/lib/training/idleSessionClose', () => ({
   recordSetActivity: vi.fn(async () => undefined),
 }));
@@ -124,6 +132,7 @@ function chain(setIndex: number) {
 describe('guidedTrainingNotificationActions duplicate-delivery safety', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    disk.clear();
     staleMocks.processed.clear();
     staleMocks.applySetCompletion.mockResolvedValue({
       wroteOnline: true,

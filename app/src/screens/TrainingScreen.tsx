@@ -64,6 +64,7 @@ import type { SessionPlan, SessionTemplate, MovementIntent, TrainingProfileSnaps
 import { logger } from '@/lib/logger';
 import TrainingSessionView from '@/components/training/TrainingSessionView';
 import TrainingHistoryView from '@/components/training/TrainingHistoryView';
+import AlertSetupCard from '@/components/training/AlertSetupCard';
 import SessionPreviewModal from '@/components/training/SessionPreviewModal';
 import GuidedPrepScreen from '@/components/training/GuidedPrepScreen';
 import WeekView from '@/components/training/WeekView';
@@ -1545,6 +1546,7 @@ export default function TrainingScreen() {
       >
         {activeTab === 'today' ? (
           <>
+            <AlertSetupCard />
             {idleClosed.length > 0 ? (
               <View style={{ marginBottom: appTheme.spacing.lg }}>
                 <InformationalCard marginBottom={0} style={utilitySurface}>

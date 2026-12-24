@@ -17,7 +17,8 @@ async function loadProcessed(): Promise<ProcessedEntry[]> {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
-  } catch {
+  } catch (e) {
+    logger.warn('[NOTIF_ACTION] Failed to read processed keys', e);
     return [];
   }
 }

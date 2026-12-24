@@ -7,6 +7,10 @@
 
 import type { SetLogEntry, ExerciseRuntimeState } from '../types';
 
+export function buildSetLogId(dbItemId: string, setIndex: number): string {
+  return `${dbItemId}_set_${setIndex}_${Date.now()}`;
+}
+
 /**
  * Build set log insert payload for Supabase
  * Uses actual DB itemId (TEXT), not runtime's synthetic itemId
@@ -33,7 +37,7 @@ export function buildSetLogPayload(
   timestamp: string;
 } {
   // Generate deterministic set log ID from actual DB itemId
-  const setLogId = `${dbItemId}_set_${setIndex}_${Date.now()}`;
+  const setLogId = buildSetLogId(dbItemId, setIndex);
   
   return {
     id: setLogId,
@@ -72,7 +76,7 @@ export function buildSetLogQueuePayload(
   };
   timestamp: string;
 } {
-  const setLogId = `${dbItemId}_set_${setIndex}_${Date.now()}`;
+  const setLogId = buildSetLogId(dbItemId, setIndex);
   
   return {
     type: 'insertSetLog',

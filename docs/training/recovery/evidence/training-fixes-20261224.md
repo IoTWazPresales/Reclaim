@@ -24,3 +24,14 @@ Gates: full 1783 passed / 1 skipped (4 shards), types 0, dual-path 31/31, catalo
 - Regression fixture from the 7-22 Dec rows, both with every session closed and with 21 and 22 Dec open: bench 107.5x5, row 70x6, OHP 75x6, lat pulldown 75x10, barbell curl 25x13, shrugs 16x15.
 
 Gates: full 1800 passed / 1 skipped (4 shards), types 0, dual-path 31/31, catalogue 357/0, wrapper 3; frozen v1-v5 replays unchanged. Not verified on a device.
+
+## N-0079 Watch and phone alerts
+
+- Rest end: `deliverGuidedRestEnd` presents from the stored intent. The only guard is on the phone (`closedSinceLaunch`, `hasPendingClose`). The server is asked afterwards, and an ended session loses its prompts then. An unreachable server changes nothing.
+- Notification and watch Done / Skip: claim, decide the set, `setIntent` for the next prompt and reconcile, save, mark processed. The session comes from the query cache when it changed in the last 15 min, else from the server, with queued sets laid over it (`guidedSessionRead.ts`). `wasActionProcessed` and `beginActionClaim` are unchanged.
+- The decided set is written to `guidedActionJournal.ts` first. A retry after a failed save or a killed app writes that same set under the same id and does not restart the rest. Without this, the retry would have been rejected as stale and the set lost, because the prompt has already moved on.
+- First launch of every build clears the exact-alarm "Not now" and checks notifications, exact alarms and battery optimisation. Training shows "Check your rest alerts" when one is missing, until fixed or "Not now". `buildInfo.ts` identifies the build.
+- `guided_rest_alert` in app_logs, once per rest end, in release builds too, with the seven requested fields. Alerts Android showed while the app was not running are logged when the alert is tapped or the app opens while it is still in the tray. One that is swiped away before that is not logged.
+- Alert form: training channel, importance HIGH, vibration, not ongoing; expo-notifications sets neither local-only nor only-alert-once. The previous rest alert is now dismissed before the next is scheduled, so each one is a new notification. Whether the watch buzzes is a phone check (section 9).
+
+Gates: full 1814 passed / 1 skipped (4 shards), types 0. Not verified on a device.

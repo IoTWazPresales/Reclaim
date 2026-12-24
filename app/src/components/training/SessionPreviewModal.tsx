@@ -49,7 +49,7 @@ const PREFLIGHT_STATUS_ICON: Record<GuidedPreflightCheck['status'], string> = {
   block: '✕',
 };
 
-function GuidedPreflightChecklist({
+export function GuidedPreflightChecklist({
   result,
   running,
   onFix,

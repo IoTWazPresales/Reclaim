@@ -140,6 +140,9 @@ export async function scheduleTrainingTimedPrompt(
     issuedAt: new Date().toISOString(),
     scheduledAt: new Date(params.fireAtMs).toISOString(),
   };
+  // The next alert must arrive as a new notification, not as an update of the previous one: a
+  // paired watch bridges a new alert.
+  await dismissTrainingTimedPresented(params.sessionId);
   await setIntent(key, payload);
   logger.debug('[TRAINING_NOTIF] timed prompt intent set', {
     key,

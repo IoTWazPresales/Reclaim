@@ -11,6 +11,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { NotificationResponse } from 'expo-notifications';
 import { logger } from '@/lib/logger';
+import { logRestAlertFromNotification } from '@/lib/training/restAlertLog';
 
 const STORAGE_KEY = 'reclaim:guided_notif_action_queue_v1';
 const MAX_QUEUE = 32;
@@ -156,7 +157,8 @@ async function readQueue(): Promise<QueuedGuidedNotificationAction[]> {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as QueuedGuidedNotificationAction[];
     return Array.isArray(parsed) ? parsed : [];
-  } catch {
+  } catch (e) {
+    logger.warn('[GUIDED_ACTION_QUEUE] read failed', e);
     return [];
   }
 }
@@ -171,6 +173,8 @@ export async function enqueueGuidedNotificationAction(
 ): Promise<string | null> {
   const item = serializeGuidedNotificationResponse(response);
   if (!item) return null;
+  // Read here: the queued copy no longer has the time the alert was shown.
+  logRestAlertFromNotification(response.notification);
 
   const queue = await readQueue();
   if (queue.some((q) => q.queueId === item.queueId)) {
