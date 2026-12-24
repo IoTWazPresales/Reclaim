@@ -25,6 +25,7 @@ import { AuthProvider } from '@/providers/AuthProvider';
 import RootNavigator from '@/routing/RootNavigator';
 import { useNotifications } from '@/hooks/useNotifications';
 import { supabase } from '@/lib/supabase';
+import { appVersion, shortGitSha } from '@/lib/buildInfo';
 import { setSessionFromDeepLink } from '@/lib/authSessionService';
 import { logger } from '@/lib/logger';
 import { appDarkTheme, useAppTheme, type AppTheme } from '@/theme';
@@ -473,6 +474,8 @@ function AppShell() {
           name: 'app_launched',
           properties: {
             platform: Platform.OS,
+            version: appVersion(),
+            gitSha: shortGitSha(),
             badgesEnabled: settings.badgesEnabled,
             backgroundSyncEnabled: settings.backgroundSyncEnabled,
             updatePending: isUpdatePending,

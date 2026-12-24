@@ -1,12 +1,12 @@
 import React, { useMemo } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
-import Constants from 'expo-constants';
 import { Button, Card, Divider, List, Text, useTheme } from 'react-native-paper';
 import { useAppTheme } from '@/theme';
 import { reclaimSectionCardShell, reclaimGhostCapsuleButton, reclaimSecondaryCapsuleButton } from '@/theme/reclaimVisualLanguage';
 import { useReclaimTabScreenScroll } from '@/theme/useReclaimTabScreenScroll';
 import { FeatureCardHeader } from '@/components/ui/FeatureCardHeader';
 import { PRIVACY_POLICY_URL } from '@/lib/storeCompliance';
+import { buildLabel } from '@/lib/buildInfo';
 import { logger } from '@/lib/logger';
 import { Sentry } from '@/lib/sentry';
 
@@ -17,12 +17,6 @@ export default function AboutScreen() {
   const sectionShell = useMemo(() => reclaimSectionCardShell(appTheme), [appTheme]);
   const ghostCapsule = useMemo(() => reclaimGhostCapsuleButton(appTheme), [appTheme]);
   const secondaryCapsule = useMemo(() => reclaimSecondaryCapsuleButton(appTheme), [appTheme]);
-  const manifestVersion = (Constants.manifest as Record<string, any> | null)?.version;
-  const version =
-    Constants.expoConfig?.version ??
-    Constants.expoConfig?.extra?.appVersion ??
-    manifestVersion ??
-    '0.0.0';
 
   return (
     <ScrollView
@@ -38,7 +32,7 @@ export default function AboutScreen() {
             check-ins.
           </Text>
 
-          <List.Item title="Version" description={`v${version}`} left={() => <List.Icon icon="tag" />} />
+          <List.Item title="Version" description={`v${buildLabel()}`} left={() => <List.Icon icon="tag" />} />
           <Divider style={{ marginVertical: 16 }} />
           <Button
             mode="text"
