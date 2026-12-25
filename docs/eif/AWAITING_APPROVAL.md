@@ -1,8 +1,8 @@
 # Awaiting visual approval — PRG-20260917T222550
 
-## N-0085 migration for a skipped set (2026-12-25): waiting for a yes from Warren
+## N-0085 migration for a skipped set: approved by Warren and applied live (2026-12-25, 19:46 UTC)
 
-`app/supabase/migrations/20261225160000_complete_training_set_late_retry.sql` replaces the function `complete_training_set`. Today a set that arrives late, after the same set was marked as skipped, is lost; with it the real set wins and a deliberate skip stays a skip. No table or row changes. Tested on a local Postgres. The app works without it.
+`app/supabase/migrations/20261225194637_complete_training_set_late_retry.sql` replaced the function `complete_training_set`. Before, a set logged after a skip could be overwritten with zero when the older skip request was retried late. Now the newer set stays; a deliberate skip still counts. Checked before: the live function was byte-identical to `20261224153802`. Checked after: live source equals the file, permissions unchanged, 380 set logs and 170 session items before and after. Behaviour was tested on a local Postgres, not with a write on the live project.
 
 ## N-0088 screens, 1.0.7 (2026-12-25): review on the phone
 
