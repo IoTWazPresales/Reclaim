@@ -19,7 +19,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe('app config', () => {
   it('uses one version for the app and the runtime', async () => {
     const config = await loadConfig();
-    expect(config.version).toBe('1.0.6');
+    expect(config.version).toBe('1.0.7');
     expect(config.runtimeVersion).toBe(config.version);
   });
 

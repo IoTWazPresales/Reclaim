@@ -20,7 +20,6 @@ import {
   healthConnectGetDailyActivity,
   healthConnectGetDailyVitals,
   healthConnectGetSleepSessions,
-  healthConnectGetTodayActivity,
   healthConnectGetTodayVitals,
   HEALTH_CONNECT_SLEEP_METRICS,
   healthConnectHasPermissions,
@@ -43,6 +42,9 @@ const APPLE_SYNC_METRICS: HealthMetric[] = ['sleep_analysis', 'sleep_stages', 's
 export const HEALTH_CONNECT_HISTORICAL_IMPORT_DAYS = 90;
 
 const HC_DAILY_BACKFILL_CHUNK = 12;
+/** Days re-read on each sync, so days without opening the app are filled in. */
+const ACTIVITY_SYNC_DAYS = 7;
+const ACTIVITY_CATCH_UP_KEY = '@reclaim/sync/health/activity_catch_up_v1';
 
 /**
  * Pulls N days of Health Connect daily activity + vitals and upserts into Supabase (idempotent).
@@ -61,7 +63,8 @@ export async function backfillHealthConnectDailyHistoryToSupabase(days: number):
 
   const d = Math.max(1, Math.min(365, Math.floor(days)));
 
-  const canActivity = await healthConnectHasPermissions(['active_energy']).catch(() => false);
+  const canActivity = (await healthConnectHasPermissions(['active_energy']).catch(() => false))
+    || (await healthConnectHasPermissions(['steps']).catch(() => false));
   const canVitals = await healthConnectHasPermissions(['heart_rate']).catch(() => false);
 
   if (!canActivity && !canVitals) return result;
@@ -763,25 +766,37 @@ export async function syncHealthData(options?: SyncHealthOptions): Promise<{
     try {
       if (hcConnected && hcAvailable) {
         const [hcHasActivity, hcHasVitals] = await Promise.all([
-          healthConnectHasPermissions(['active_energy']).catch(() => false),
+          Promise.all([
+            healthConnectHasPermissions(['active_energy']).catch(() => false),
+            healthConnectHasPermissions(['steps']).catch(() => false),
+          ]).then((granted) => granted.some(Boolean)),
           healthConnectHasPermissions(['heart_rate']).catch(() => false),
         ]);
 
         if (hcHasActivity) {
-          const todayActivity = await healthConnectGetTodayActivity().catch(() => null);
-          if (todayActivity?.timestamp) {
-            try {
+          // Every day since the last visit, not only today. The first sync after the whole-number fix
+          // also fills the months in which no day could be saved.
+          const caughtUp = (await AsyncStorage.getItem(ACTIVITY_CATCH_UP_KEY)) === 'done';
+          const samples = await healthConnectGetDailyActivity(caughtUp ? ACTIVITY_SYNC_DAYS : HEALTH_CONNECT_HISTORICAL_IMPORT_DAYS);
+          try {
+            for (const sample of samples) {
               await upsertDailyActivityFromHealth({
-                date: todayActivity.timestamp,
-                steps: todayActivity.steps ?? null,
-                activeEnergy: todayActivity.activeEnergyBurned ?? null,
+                date: sample.timestamp,
+                steps: sample.steps ?? null,
+                activeEnergy: sample.activeEnergyBurned ?? null,
                 source: 'health_connect',
               });
               result.activitySynced = true;
               hcActivitySaved = true;
-            } catch (error) {
-              logger.warn('Failed to upsert HC activity summary:', error);
             }
+            if (!caughtUp && samples.length > 0) await AsyncStorage.setItem(ACTIVITY_CATCH_UP_KEY, 'done');
+          } catch (error) {
+            logger.warn('Failed to upsert HC activity summary:', error);
+            void logTelemetry({
+              name: 'activity_daily_save_failed',
+              properties: { message: String((error as { message?: string })?.message ?? error).slice(0, 200) },
+              tags: ['SYNC_HC'],
+            });
           }
         }
 

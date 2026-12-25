@@ -1,5 +1,6 @@
 import { AppState, Platform } from 'react-native';
 import {
+  aggregateGroupByDuration,
   getSdkStatus,
   initialize,
   requestPermission,
@@ -14,6 +15,7 @@ import {
 } from 'react-native-health-connect';
 
 import { kcalFromActiveEnergyRecord } from '@/lib/health/activeEnergyKcal';
+import { mergeDailyActivity } from '@/lib/health/dailyActivity';
 import { logger } from '@/lib/logger';
 import { applySessionCalorieReread } from '@/lib/training/sessionCalorieReread';
 import { sleepNightKeyFromEnd } from '@/lib/sleep/sleepConsolidation';
@@ -293,8 +295,8 @@ function dateFromDayKey(dayKey: string): Date {
 }
 
 export async function healthConnectGetDailyActivity(days = 7): Promise<ActivitySample[]> {
-  const hasPerms = await healthConnectHasPermissions(['active_energy']);
-  if (!hasPerms) return [];
+  const [hasEnergy, hasSteps] = await Promise.all([healthConnectHasPermissions(['active_energy']), healthConnectHasPermissions(['steps'])]);
+  if (!hasEnergy && !hasSteps) return [];
 
   const ready = await ensureInitialized();
   if (!ready) return [];
@@ -304,33 +306,30 @@ export async function healthConnectGetDailyActivity(days = 7): Promise<ActivityS
   start.setDate(start.getDate() - (days - 1));
   start.setHours(0, 0, 0, 0);
 
-  try {
-    const activeEnergyRes = await readRecords('ActiveCaloriesBurned', {
-      timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() },
-      ascendingOrder: false,
-    }).catch(() => ({ records: [] } as any));
-
-    const energyByDay = new Map<string, number>();
-    for (const rec of (activeEnergyRes as any)?.records ?? []) {
-      const t = safeDate((rec as any).startTime) ?? safeDate((rec as any).time) ?? safeDate((rec as any).endTime);
-      if (!t) continue;
-      const key = dayKeyFromDate(t);
-      const cals = kcalFromActiveEnergyRecord(rec);
-      energyByDay.set(key, (energyByDay.get(key) ?? 0) + (Number.isFinite(cals) ? cals : 0));
-    }
-
-    return Array.from(energyByDay.keys())
-      .map((key) => ({
-        timestamp: dateFromDayKey(key),
-        steps: undefined as number | undefined,
-        activeEnergyBurned: energyByDay.get(key),
-        source: 'health_connect',
-      }))
-      .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
-  } catch (error) {
-    logger.warn('[HealthConnect] readRecords activity failed', error);
-    return [];
-  }
+  // Health Connect's own totals: a phone and a watch counting the same walk are not added together,
+  // and long ranges are not cut off at one page of records.
+  const request = {
+    timeRangeFilter: { operator: 'between' as const, startTime: start.toISOString(), endTime: end.toISOString() },
+    timeRangeSlicer: { duration: 'DAYS' as const, length: 1 },
+  };
+  const [energy, steps] = await Promise.all([
+    hasEnergy
+      ? aggregateGroupByDuration({ recordType: 'ActiveCaloriesBurned', ...request }).catch((error) => {
+          logger.warn('[HealthConnect] daily active energy failed', error);
+          return [];
+        })
+      : [],
+    hasSteps
+      ? aggregateGroupByDuration({ recordType: 'Steps', ...request }).catch((error) => {
+          logger.warn('[HealthConnect] daily steps failed', error);
+          return [];
+        })
+      : [],
+  ]);
+  return mergeDailyActivity(
+    energy.map((day) => ({ startTime: day.startTime, value: day.result?.ACTIVE_CALORIES_TOTAL?.inKilocalories })),
+    steps.map((day) => ({ startTime: day.startTime, value: day.result?.COUNT_TOTAL })),
+  );
 }
 
 export async function healthConnectGetTodayActivity(): Promise<ActivitySample | null> {

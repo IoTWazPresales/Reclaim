@@ -1,5 +1,7 @@
 import { isDiscardedSession } from './training/historySessionVisibility';
 import { completedPerformanceHistory } from './training/performanceHistory';
+import { wholeNumber } from './health/dailyActivity';
+import type { LoggedLift } from './training/trainingRecords';
 import { HISTORY_SESSIONS_PER_EXERCISE } from './training/progression';
 import { withSessionItemMutationLock } from './training/sessionItemMutationLock';
 // C:\Reclaim\app\src\lib\api.ts
@@ -1280,8 +1282,8 @@ export async function upsertDailyActivityFromHealth(input: {
     id: `${user.id}_${activityDate}`,
     user_id: user.id,
     activity_date: activityDate,
-    steps: input.steps ?? null,
-    active_energy: input.activeEnergy ?? null,
+    steps: wholeNumber(input.steps),
+    active_energy: wholeNumber(input.activeEnergy),
     source: input.source ?? null,
   };
 
@@ -2633,6 +2635,40 @@ export async function getRecentExercisePerformances(
     if (data.length < pageSize) break;
   }
   return completedPerformanceHistory(items, sessionsPerExercise, { nowMs: Date.now(), activeSessionId: options?.activeSessionId });
+}
+
+/** Every finished set by exercise and workout, oldest first: the one source for bests, trends and the muscle map. */
+export async function listLoggedLifts(): Promise<LoggedLift[]> {
+  const user = await requireUser();
+  const cacheKey = 'training_logged_lifts';
+  type Row = { id: string; session_id: string; exercise_id: string; performed: { sets?: LoggedLift['sets'] } | null; training_sessions: { started_at: string; discarded?: string | null } };
+  try {
+    const rows: Row[] = [];
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabase.from('training_session_items')
+        .select('id, session_id, exercise_id, performed, training_sessions!inner(started_at, user_id, discarded:summary->>discarded)')
+        .eq('training_sessions.user_id', user.id)
+        .not('training_sessions.started_at', 'is', null)
+        .not('performed', 'is', null)
+        .order('id', { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (error) throw new Error(error.message);
+      rows.push(...((data ?? []) as unknown as Row[]));
+      if ((data ?? []).length < pageSize) break;
+    }
+    const lifts = rows.filter((row) => row.training_sessions?.discarded !== 'true').map((row): LoggedLift => ({
+      sessionId: row.session_id, exerciseId: row.exercise_id, startedAt: row.training_sessions.started_at,
+      sets: (Array.isArray(row.performed?.sets) ? row.performed.sets : []).filter((set) => set && set.reps > 0)
+        .map(({ setIndex, weight, reps, rpe, completedAt }) => ({ setIndex, weight, reps, ...(rpe != null ? { rpe } : {}), completedAt })),
+    })).filter((lift) => lift.sets.length > 0).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+    await saveReadCache(user.id, cacheKey, lifts);
+    return lifts;
+  } catch (e) {
+    const cached = await loadReadCache<LoggedLift[]>(user.id, cacheKey);
+    if (cached && Array.isArray(cached)) return cached;
+    throw e;
+  }
 }
 
 /** The newest stored prescription per exercise. Used to start when performance history cannot be read. */

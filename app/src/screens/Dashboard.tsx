@@ -47,6 +47,8 @@ import {
   ROUTINE_NO_SLOT_REASON,
   startOfWeekMonday,
 } from '@/lib/dashboard/utils';
+import { useLoggedLifts } from '@/hooks/useLoggedLifts';
+import { countBestsSince } from '@/lib/training/trainingRecords';
 import { logger } from '@/lib/logger';
 import {
   dismissPostOnboardingHomeGuide,
@@ -529,6 +531,7 @@ function Dashboard() {
     refetchOnMount: false,
     refetchOnWindowFocus: false,
   });
+  const loggedLiftsQ = useLoggedLifts();
   const trainingSessionsQ = useQuery({
     queryKey: ['training:sessions'],
     queryFn: () => listTrainingSessions(20),
@@ -1545,10 +1548,7 @@ function Dashboard() {
     const weekSessions = (
       (trainingSessionsQ.data ?? []) as Array<{ started_at?: string | null; summary?: any }>
     ).filter((s) => s.started_at && Date.now() - new Date(s.started_at).getTime() < weekMs);
-    const trainingPRCount = weekSessions.reduce((n, s) => {
-      const prs = s.summary && typeof s.summary === 'object' ? s.summary.prs : null;
-      return n + (Array.isArray(prs) ? prs.length : 0);
-    }, 0);
+    const trainingPRCount = countBestsSince(loggedLiftsQ.data, Date.now() - weekMs);
 
     scheduleWeeklyNarrativeNotification({
       moodAvg,
@@ -1565,6 +1565,7 @@ function Dashboard() {
     moodCheckinsQ.data,
     sleepQ.data,
     trainingSessionsQ.data,
+    loggedLiftsQ.data,
     medAdherencePct,
     moodStreak.count,
     dashboardInsight?.message,

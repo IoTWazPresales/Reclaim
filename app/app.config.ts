@@ -10,12 +10,12 @@ const EAS_PROJECT_ID = 'd053ca52-e860-4241-822b-8f821974f884';
 const config: ExpoConfig = {
   name: 'Reclaim',
   slug: 'reclaim-app',
-  version: '1.0.6',
+  version: '1.0.7',
 
   // Bump with every native change, so an older install never receives JavaScript that needs it.
   // android/ is uploaded as it is: android/app/build.gradle and expo_runtime_version in
   // strings.xml must carry the same values (nativeProjectVersion.test.ts).
-  runtimeVersion: '1.0.6',
+  runtimeVersion: '1.0.7',
 
   // ✅ New Architecture enabled (required for Reanimated 4.x)
   newArchEnabled: true,

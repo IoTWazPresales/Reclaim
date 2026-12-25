@@ -8,6 +8,7 @@ import {
   listMoodCheckins,
   listSleepSessions,
   listTrainingSessions,
+  listLoggedLifts,
   listMeds,
   listMedDoseLogsForInsights,
   computeAdherenceFromSchedule,
@@ -20,34 +21,26 @@ import {
   buildWeeklyStabilityNarrative,
   type WeeklyStats,
 } from '@/lib/notifications/weeklyNarrativeNotification';
+import { countBestsSince } from '@/lib/training/trainingRecords';
 import { logger } from '@/lib/logger';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-
-function safeSummary(summary: unknown): Record<string, any> | null {
-  if (!summary) return null;
-  if (typeof summary === 'string') {
-    try {
-      const parsed = JSON.parse(summary);
-      return parsed && typeof parsed === 'object' ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-  return typeof summary === 'object' ? (summary as Record<string, any>) : null;
-}
 
 /** Assemble this week's stats from the canonical stores (device-first). */
 export async function buildWeeklyStabilityStats(): Promise<WeeklyStats> {
   const cutoff = Date.now() - WEEK_MS;
 
-  const [checkins, sleepSessions, trainingSessions, meds, doseLogs, streaks] = await Promise.all([
+  const [checkins, sleepSessions, trainingSessions, meds, doseLogs, streaks, loggedLifts] = await Promise.all([
     listMoodCheckins(60).catch(() => []),
     listSleepSessions(7).catch(() => []),
     listTrainingSessions(30).catch(() => []),
     listMeds().catch(() => []),
     listMedDoseLogsForInsights(7).catch(() => [] as MedDoseLog[]),
     getStreakStore().catch(() => null),
+    listLoggedLifts().catch((e) => {
+      logger.debug('[weeklyReport] logged sets unavailable', e);
+      return [];
+    }),
   ]);
 
   const weekRatings = (checkins as Array<{ mood?: number; created_at?: string }>)
@@ -76,10 +69,7 @@ export async function buildWeeklyStabilityStats(): Promise<WeeklyStats> {
   const weekSessions = (trainingSessions as Array<{ started_at?: string | null; summary?: unknown }>).filter(
     (s) => s.started_at && new Date(s.started_at).getTime() >= cutoff,
   );
-  const trainingPRCount = weekSessions.reduce((n, s) => {
-    const prs = safeSummary(s.summary)?.prs;
-    return n + (Array.isArray(prs) ? prs.length : 0);
-  }, 0);
+  const trainingPRCount = countBestsSince(loggedLifts, cutoff);
 
   const scheduledMeds = (meds as Parameters<typeof computeAdherenceFromSchedule>[1]).filter((m) =>
     isScheduledMed(m as any),

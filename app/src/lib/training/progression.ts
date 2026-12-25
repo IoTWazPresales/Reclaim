@@ -460,6 +460,46 @@ export function deriveProgressionDecision(exercise: Exercise, userState: UserSta
   return decideFromTimeline(exercise, userState, repRange, nextSetCount, own[0], own, false);
 }
 
+/** N-0086: how many recent sessions may supply a calibration load. */
+export const CALIBRATION_WINDOW_SESSIONS = 3;
+
+/**
+ * N-0086: estimated capacity of a complete session done while the app still asked for a load, so
+ * there is no prescribed weight to compare with. Only for sets that all used a different weight
+ * (30, 50, 70 kg): a repeated weight already confirms itself (N-0076 B3). Only sets that reached
+ * their target reps count; without a reported effort they are read as all-out.
+ */
+function uncalibratedE1RM(exercise: Exercise, entry: ExercisePerformance | undefined): number {
+  const evidence = entry?.evidence;
+  const planned = entry?.prescription?.sets;
+  const profile = getExerciseLoadingProfile(exercise);
+  if (!entry || !evidence || evidence.source !== PERFORMANCE_HISTORY_SOURCE || entry.exerciseId !== exercise.id || entry.sessionComplete !== true ||
+      !Array.isArray(evidence.reasons) || evidence.reasons.some((reason) => reason !== 'mixed_loads') || evidence.loadUnit !== 'kg' ||
+      evidence.loadDisplayMode !== profile.loadDisplayMode || !FOLLOWER_LOAD_MODES.includes(profile.loadDisplayMode) ||
+      !planned?.length || planned.some((set) => !set || set.suggestedWeight > 0) ||
+      entry.sets.length < 2 || new Set(entry.sets.map((set) => set.weight)).size !== entry.sets.length) return 0;
+  return Math.max(0, ...entry.sets.map((set) => {
+    const target = planned.find((entrySet) => entrySet.setIndex === set.setIndex)?.targetReps;
+    return target && set.weight > 0 && set.reps >= target ? logSetE1RM(set.weight, set.reps, set.rpe != null ? RPE_SCALE_MAX - set.rpe : 0) : 0;
+  }));
+}
+
+/** N-0086: best estimate from the last sessions of any role, newer than the saved baseline. Calibration only. */
+function recentWorkE1RM(exercise: Exercise, userState: UserState): number {
+  const last = userState.lastSessionPerformance?.[exercise.id];
+  const timeline = userState.recentSessionPerformance?.[exercise.id] ?? (last ? [last] : []);
+  const baselineAt = userState.estimated1RM?.[exercise.id]! > 0 ? userState.baselineUpdatedAt?.[exercise.id] : undefined;
+  let best = 0;
+  for (const [index, entry] of timeline.slice(0, CALIBRATION_WINDOW_SESSIONS).entries()) {
+    if (!structurallyValidHistory(exercise, entry) || baselineAt && Date.parse(entry.date) <= Date.parse(baselineAt)) break;
+    const estimate = countsAsLoadEvidence(exercise, entry) ? entryLoadE1RM(exercise, userState, entry, timeline.slice(index + 1)) : uncalibratedE1RM(exercise, entry);
+    // An unfinished or unreadable session ends the run: older work is not carried past it.
+    if (!(estimate > 0)) break;
+    best = Math.max(best, estimate);
+  }
+  return best;
+}
+
 function decideFromTimeline(exercise: Exercise, userState: UserState, repRange: [number, number], nextSetCount: number | undefined,
   last: EvidencedPerformance, recent: ExercisePerformance[] | undefined, historicalReplay: boolean): DoubleProgressionDecision | null {
   const qualified: boolean = Boolean(isQualifiedPerformance(exercise, last));
@@ -484,9 +524,21 @@ function decideFromTimeline(exercise: Exercise, userState: UserState, repRange: 
   }
   // N-0076 (B1): a complete mixed-load session is capacity evidence (never a hold, deload or stagnation input).
   const timelineEntries = recent ?? [last];
-  const capacity = !historicalReplay && isCapacityEvidence(exercise, last)
-    ? capacityFromPerformance(exercise, last, capacityReferenceE1RM(exercise, userState, last, timelineEntries.slice(timelineEntries.indexOf(last) + 1)))
-    : undefined;
+  const capacityOf = (entry: EvidencedPerformance) =>
+    capacityFromPerformance(exercise, entry, capacityReferenceE1RM(exercise, userState, entry, timelineEntries.slice(timelineEntries.indexOf(entry) + 1)));
+  let capacity = !historicalReplay && isCapacityEvidence(exercise, last) ? capacityOf(last) : undefined;
+  // N-0086: every target met at mixed loads, but not enough on its own: the two sessions before it may show more.
+  if (capacity && !capacity.applied && last.sets.every((set, index) => set.reps >= last.prescription!.sets[index].targetReps)) {
+    for (const entry of timelineEntries.slice(timelineEntries.indexOf(last) + 1, timelineEntries.indexOf(last) + CALIBRATION_WINDOW_SESSIONS)) {
+      if (!isCapacityEvidence(exercise, entry) || entry.prescription!.sets[0].targetReps !== capacity.targetReps) break;
+      const earlier = capacityOf(entry);
+      if (earlier.nextWeight! > Math.max(capacity.prescribedWeight, capacity.applied ? capacity.nextWeight! : 0)) {
+        capacity = { ...earlier, prescribedWeight: capacity.prescribedWeight, applied: true };
+      }
+    }
+  }
+  // N-0086: work logged while the app still asked for a load is calibrated from those sets, not asked for again.
+  if (!historicalReplay && uncalibratedE1RM(exercise, last) > 0) return null;
   const decision = decideDoubleProgression({ exercise, lastSets: last.sets, repRange, qualified, prescription: last.prescription,
     plannedSetCount: last.plannedSetCount, sessionComplete: last.sessionComplete, nextSetCount, historicalReplay,
     holdStreak: countHoldStreak(consecutive, repRange, 8, historicalReplay), ...(capacity ? { capacity } : {}) });
@@ -656,13 +708,17 @@ function deriveFollowerDecision(exercise: Exercise, userState: UserState, repRan
  */
 export function governingLoadEvidence(exercise: Exercise, userState: UserState, _plannedReps: number, exposure?: ExposureContext, repRange?: [number, number]): { oneRM?: number; source: 'baseline' | 'history' | 'default' } {
   const baseline = userState.estimated1RM?.[exercise.id];
-  const fallback = { oneRM: baseline, source: baseline ? 'baseline' as const : 'default' as const };
+  const baselineOnly = { oneRM: baseline, source: baseline ? 'baseline' as const : 'default' as const };
   const last = userState.lastSessionPerformance?.[exercise.id];
-  if (userState.prescriptionPolicy === 'v1' || baselineGoverns(exercise, userState) || !countsAsLoadEvidence(exercise, last) ||
+  if (userState.prescriptionPolicy === 'v1' || baselineGoverns(exercise, userState) ||
       getExerciseLoadingProfile(exercise).loadDisplayMode === 'added_bodyweight' ||
-      userState.performanceHistory && (userState.performanceHistory.status !== 'available' || !userState.performanceHistory.requestedExerciseIds.includes(exercise.id))) return fallback;
+      userState.performanceHistory && (userState.performanceHistory.status !== 'available' || !userState.performanceHistory.requestedExerciseIds.includes(exercise.id))) return baselineOnly;
   const recent = userState.recentSessionPerformance?.[exercise.id];
-  if (recent && (!recent.length || JSON.stringify(performanceHistorySignature(recent[0])) !== JSON.stringify(performanceHistorySignature(last)))) return fallback;
+  if (recent && (!recent.length || JSON.stringify(performanceHistorySignature(recent[0])) !== JSON.stringify(performanceHistorySignature(last)))) return baselineOnly;
+  // N-0086: work after the baseline beats the baseline, also when the rep range or role has changed.
+  const recentWork = recentWorkE1RM(exercise, userState);
+  const fallback = recentWork > 0 ? { oneRM: recentWork, source: 'history' as const } : baselineOnly;
+  if (!countsAsLoadEvidence(exercise, last)) return fallback;
   const timeline = exposure && repRange ? ownExposureTimeline(recent ?? [last], exposure, repRange) : recent ?? [last];
   const baselineAt = baseline && baseline > 0 ? userState.baselineUpdatedAt?.[exercise.id] : undefined;
   let oneRM = 0, newer = Infinity;
@@ -675,6 +731,12 @@ export function governingLoadEvidence(exercise: Exercise, userState: UserState, 
     oneRM = Math.max(oneRM, entryLoadE1RM(exercise, userState, entry, timeline.slice(index + 1)));
   }
   return oneRM > 0 ? { oneRM, source: 'history' } : fallback;
+}
+
+/** N-0086: the user has loaded this exercise before, so its weight is theirs and not copied from another implement. */
+export function hasOwnLoadHistory(exercise: Exercise, state: Partial<UserState>): boolean {
+  if (state.performanceHistory && (state.performanceHistory.status !== 'available' || !state.performanceHistory.requestedExerciseIds.includes(exercise.id))) return false;
+  return recentWorkE1RM(exercise, state as UserState) > 0 || lastLoggedLoad(exercise, state) > 0;
 }
 
 /** follow_benchmark: a follower exposure's load is derived from its same-week benchmark (A1). */

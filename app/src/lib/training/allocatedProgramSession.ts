@@ -1,9 +1,8 @@
-import { isQualifiedPerformance } from './performanceHistory';
 import { annotateLoadConfirmation } from './loadConfirmation';
 import catalogData from './catalog/exercises.v1.json';
 import { SESSION_MINUTE_CAP, SESSION_SET_CAP } from './balancedHypertrophy';
 import { evaluateExerciseEligibility } from './exerciseEligibility';
-import { capacityTraceField, getWeightStep } from './progression';
+import { capacityTraceField, getWeightStep, hasOwnLoadHistory } from './progression';
 import { warmupSetsForWorkingWeight } from './warmupSets';
 import type { AllocatedProgrammeDay, ProgrammeIssue } from './weeklyProgrammeTypes';
 import { supportsWeeklyPolicy, usesCappedWeeklyPolicy, usesV5WeeklyPolicy } from './weeklyProgrammeTypes';
@@ -50,8 +49,10 @@ export function buildAllocatedProgramSession(input: {
       continue;
     }
     const ownBaseline = (profile.baselines?.[exercise.id] ?? 0) > 0;
-    const ownHistory = isQualifiedPerformance(exercise, profile.lastSessionPerformance?.[exercise.id]) &&
-      (!profile.performanceHistory || (profile.performanceHistory.status === 'available' && profile.performanceHistory.requestedExerciseIds.includes(exercise.id)));
+    const ownHistory = hasOwnLoadHistory(exercise, {
+      estimated1RM: profile.baselines, baselineUpdatedAt: profile.baselineUpdatedAt, performanceHistory: profile.performanceHistory,
+      lastSessionPerformance: profile.lastSessionPerformance, recentSessionPerformance: profile.recentSessionPerformance,
+    });
     const unknownLoad = slot.loadPolicy === 'none' && !ownBaseline && !ownHistory;
     const resolved = input.loading(exercise, slot.reps, slot.priority, slot.setCount, slot.repRange, slotExposureContext(slot, input.exposureBenchmarks));
     const loading = unknownLoad && !resolved.progression ? { ...resolved, weight: 0, reason: 'Choose a load for this exercise; no load is inferred from another implement.' } : resolved;
