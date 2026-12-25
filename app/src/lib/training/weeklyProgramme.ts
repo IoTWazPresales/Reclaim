@@ -17,10 +17,11 @@ import { getRepRange } from './progression';
 import {
   DEADLIFT_VARIANT_IDS, deadliftVariantMisplaced, V5_CORE_OWNER, V5_DEADLIFT_REQUIREMENT_ID, V5_HEAVY_HINGE_REQUIREMENT_IDS, V5_HINGE_FOLLOW_REQUIREMENT_ID,
   V5_HYPERTROPHY_EXPOSURE_REST_SECONDS, V5_ORDER_TIERS, V5_SESSION_CAPS,
+  V6_HYPERTROPHY_ROW_REQUIREMENT_ID, V6_INCLINE_FALLBACK_REQUIREMENT_ID, V6_INCLINE_REQUIREMENT_ID, V5_SLOT_POLICIES, v6IsolationRange,
   WEEKLY_STRATEGY_DAY_KEYS, weeklyObjectivesFor, type WeeklyObjectivePolicy,
 } from './weeklyProgrammePolicy';
 import {
-  WEEKLY_POLICY_VERSION, usesExposureDosePolicy, usesV5WeeklyPolicy,
+  WEEKLY_POLICY_VERSION, usesExposureDosePolicy, usesV5WeeklyPolicy, usesV6WeeklyPolicy,
   type AllocatedSlot, type CompiledProgrammeWeek, type ExposureRole, type ProgrammeIssue, type WeeklyPolicyVersion, type WeeklyProgrammeInputDay, type WeeklyRequirement,
 } from './weeklyProgrammeTypes';
 import type { Exercise, ExercisePriority, GoalWeights, TrainingProfileSnapshot } from './types';
@@ -53,6 +54,7 @@ export const EXPOSURE_ROLE_POLICY: Record<ExposureRole, { goals: GoalWeights; ta
 };
 const V3_PROVENANCE = 'docs/training/ROUTINE_AUDIT.md: balanced week 2026-10-09; rules/rules.v1.json goal blend';
 const V4_PROVENANCE = 'docs/training/ROUTINE_AUDIT.md: balanced week 2026-10-09; mixed-goal exposures 2026-11-04; rules/rules.v1.json goal blend';
+const V6_PROVENANCE = 'docs/training/ROUTINE_AUDIT.md: balanced week 2026-10-09; mixed-goal exposures 2026-11-04; weekly policy v5 2026-11-05; weekly policy v6 2026-12-25; rules/rules.v1.json goal blend';
 const V5_PROVENANCE = 'docs/training/ROUTINE_AUDIT.md: balanced week 2026-10-09; mixed-goal exposures 2026-11-04; weekly policy v5 2026-11-05; rules/rules.v1.json goal blend';
 
 /**
@@ -85,6 +87,14 @@ export function resolveWeeklyObjectives(strategyId: string, policyVersion: Weekl
     if (!added.length) return { ...objective, positions: objective.positions.map(([ordinal, index]) => [ordinal, index]) };
     return { ...objective, positions: objective.positions.map(([ordinal, index]) => [ordinal, index]), slot: { ...objective.slot, candidates: [...added, ...objective.slot.candidates] }, addedLoadPath: true };
   });
+  // V6-3: no incline press for this equipment or these injuries, so its place is a fly.
+  const incline = resolved.findIndex((objective) => objective.id === V6_INCLINE_REQUIREMENT_ID);
+  if (incline >= 0 && !resolved[incline].slot.candidates.some((id) => eligibleInSlot(id, resolved[incline].slot, profile))) {
+    const [removed] = resolved.splice(incline, 1);
+    const fly = resolved.find((objective) => objective.id === V6_INCLINE_FALLBACK_REQUIREMENT_ID);
+    if (fly) fly.positions.push(...removed.positions);
+    else resolved.push({ id: V6_INCLINE_FALLBACK_REQUIREMENT_ID, owner: removed.owner, slot: V5_SLOT_POLICIES[V6_INCLINE_FALLBACK_REQUIREMENT_ID], positions: removed.positions });
+  }
   const follow = resolved.find((objective) => objective.id === V5_HINGE_FOLLOW_REQUIREMENT_ID);
   if (follow && !follow.slot.candidates.some((id) => eligibleInSlot(id, follow.slot, profile))) {
     const kept: Array<[number, number]> = [];
@@ -131,6 +141,8 @@ export function exposureRole(objective: ResolvedWeeklyObjective, position: numbe
   if ((shares.build_strength ?? 0) < MIXED_GOAL_SHARE_FLOOR || (shares.build_muscle ?? 0) < MIXED_GOAL_SHARE_FLOOR) return undefined;
   const reference = catalogExercise(slot.candidates[0]);
   if (!reference || getExerciseLoadingProfile(reference).prescriptionType !== 'reps') return undefined;
+  // V6-2: rows build the back at moderate loads; the strength role stays with the bench, squat, press and deadlift.
+  if (usesV6WeeklyPolicy(policyVersion) && objective.id === V6_HYPERTROPHY_ROW_REQUIREMENT_ID) return 'hypertrophy';
   const firstOrdinal = Math.min(...objective.positions.map(([ordinal]) => ordinal));
   return slot.load === 'own' && objective.positions[position][0] === firstOrdinal ? 'strength' : 'hypertrophy';
 }
@@ -152,6 +164,10 @@ export function exposureDose(objective: ResolvedWeeklyObjective, position: numbe
     const rule = EXPOSURE_ROLE_POLICY[role];
     const restSeconds = v5 && role === 'hypertrophy' && slot.compound ? V5_HYPERTROPHY_EXPOSURE_REST_SECONDS : blendedCount(rule.goals, 'primary', 'rest') ?? 90;
     return { setCount, reps: rule.targetReps, restSeconds, priority: slot.priority, repRange: getRepRange('primary', rule.goals), exposure: role };
+  }
+  if (usesV6WeeklyPolicy(policyVersion) && slot.priority === 'isolation') {
+    const repRange = v6IsolationRange(objective.id, shares);
+    return { setCount, reps: Math.floor((repRange[0] + repRange[1]) / 2), restSeconds: blendedCount(shares, slot.priority, 'rest') ?? 90, priority: slot.priority, repRange };
   }
   return { setCount, reps: blendedReps(shares, slot.priority), restSeconds: blendedCount(shares, slot.priority, 'rest') ?? 90, priority: slot.priority, repRange: getRepRange(slot.priority, shares) };
 }
@@ -218,7 +234,7 @@ export function v5OrderTier(slot: Pick<AllocatedSlot, 'owner' | 'exposure' | 'pr
 /** Define the accepted weekly objectives without inspecting any calendar or exercise pool. */
 export function defineWeeklyRequirements(daysPerWeek: number, profile: TrainingProfileSnapshot, policyVersion: WeeklyPolicyVersion | string = WEEKLY_POLICY_VERSION, strategyId = defaultWeeklyStrategyId(daysPerWeek)): WeeklyRequirement[] {
   const v4 = usesExposureDosePolicy(policyVersion);
-  const provenance = usesV5WeeklyPolicy(policyVersion) ? V5_PROVENANCE : v4 ? V4_PROVENANCE : V3_PROVENANCE;
+  const provenance = usesV6WeeklyPolicy(policyVersion) ? V6_PROVENANCE : usesV5WeeklyPolicy(policyVersion) ? V5_PROVENANCE : v4 ? V4_PROVENANCE : V3_PROVENANCE;
   return (resolveWeeklyObjectives(strategyId, policyVersion, profile) ?? []).map((objective) => {
     const counts = objective.positions.map((_, position) => exposureDose(objective, position, profile.goals, policyVersion).setCount);
     return {

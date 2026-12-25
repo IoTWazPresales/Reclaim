@@ -1,5 +1,6 @@
 /**
- * Weekly policy v5 (ROUTINE_AUDIT.md, weekly policy v5 2026-11-05).
+ * Weekly policy v5 (ROUTINE_AUDIT.md, weekly policy v5 2026-11-05), frozen for saved programmes.
+ * New builds are covered by weeklyPolicyV6.test.ts.
  * The operator profile is a test fixture only; production code never reads it.
  */
 import { describe, expect, it } from 'vitest';
@@ -19,12 +20,13 @@ import {
   V5_CORE_FLEXION_CANDIDATES, V5_SESSION_CAPS, V5_UPPER_LOWER_WEEKLY_OBJECTIVES, deadliftVariantMisplaced, weeklyObjectivesFor,
 } from '../weeklyProgrammePolicy';
 import { validateProgrammeWeek } from '../weeklyProgrammeValidator';
-import { V4_WEEKLY_POLICY_VERSION, WEEKLY_POLICY_VERSION } from '../weeklyProgrammeTypes';
+import { V4_WEEKLY_POLICY_VERSION, V5_WEEKLY_POLICY_VERSION } from '../weeklyProgrammeTypes';
 import type { AllocatedSlot } from '../weeklyProgrammeTypes';
 import type { Exercise, PlannedExercise, SessionPlan } from '../types';
-import { OPERATOR_BASELINES, OPERATOR_EQUIPMENT, operatorPlan, operatorSnapshot, type OperatorVariant } from './fixtures/operatorProfile';
+import { OPERATOR_BASELINES, OPERATOR_EQUIPMENT, operatorPlan as planFor, operatorSnapshot, type OperatorVariant } from './fixtures/operatorProfile';
 
 const catalog = catalogData as Exercise[];
+const operatorPlan: typeof planFor = (days, variant, options) => planFor(days, variant, options ?? { policyVersion: V5_WEEKLY_POLICY_VERSION });
 const LEG_CURL = [...OPERATOR_EQUIPMENT, 'leg_curl_machine'];
 const CASES: Array<[string, number, OperatorVariant]> = [
   ['2-day auto', 2, {}], ['2-day full body', 2, { splitPreference: 'full_body' }], ['2-day upper/lower', 2, { splitPreference: 'upper_lower' }],
@@ -40,14 +42,14 @@ const slotFor = (slots: AllocatedSlot[], item: PlannedExercise) => slots.find((s
 const byRequirement = (slots: AllocatedSlot[], id: string) => slots.filter((slot) => slot.requirementId === id).map((slot) => slot.exerciseId);
 
 describe('v5 identity and frozen tables', () => {
-  it('new builds are weekly-20261105-v5; frozen v4 tables and slot policies are unchanged', () => {
-    expect(WEEKLY_POLICY_VERSION).toBe('weekly-20261105-v5');
-    expect(operatorPlan(5).programme!.policyVersion).toBe(WEEKLY_POLICY_VERSION);
+  it('the saved version is weekly-20261105-v5; frozen v4 tables and slot policies are unchanged', () => {
+    expect(V5_WEEKLY_POLICY_VERSION).toBe('weekly-20261105-v5');
+    expect(operatorPlan(5).programme!.policyVersion).toBe(V5_WEEKLY_POLICY_VERSION);
     expect(BALANCED_SLOT_POLICIES.hingeHeavy.candidates).toEqual(['romanian_deadlift', 'leg_curls']);
     expect(BALANCED_SLOT_POLICIES.hingeFollow.candidates).toEqual(['leg_curls', 'romanian_deadlift']);
     expect(weeklyObjectivesFor('balanced-v1:5', V4_WEEKLY_POLICY_VERSION)).toBe(BALANCED_WEEKLY_OBJECTIVES[5]);
-    expect(weeklyObjectivesFor('balanced-v1:5', WEEKLY_POLICY_VERSION)).toBe(V5_BALANCED_WEEKLY_OBJECTIVES[5]);
-    expect(weeklyObjectivesFor(UPPER_LOWER_STRATEGY_ID, WEEKLY_POLICY_VERSION)).toBe(V5_UPPER_LOWER_WEEKLY_OBJECTIVES);
+    expect(weeklyObjectivesFor('balanced-v1:5', V5_WEEKLY_POLICY_VERSION)).toBe(V5_BALANCED_WEEKLY_OBJECTIVES[5]);
+    expect(weeklyObjectivesFor(UPPER_LOWER_STRATEGY_ID, V5_WEEKLY_POLICY_VERSION)).toBe(V5_UPPER_LOWER_WEEKLY_OBJECTIVES);
   });
 });
 
@@ -106,7 +108,7 @@ describe('V5-1 hinge slots and deadlift variants', () => {
     const validation = [...programmeWeekProposal(plan, 1, plan.programme!.input).values()][0].weeklyValidation!;
     expect(validation.issues.some((issue) => issue.code === 'deadlift_variant_misplaced')).toBe(true);
     expect(deadliftVariantMisplaced('sumo_deadlift', 'hingeHeavy', V4_WEEKLY_POLICY_VERSION)).toBe(false);
-    expect(deadliftVariantMisplaced('trap_bar_deadlift', 'deadlift', WEEKLY_POLICY_VERSION)).toBe(false);
+    expect(deadliftVariantMisplaced('trap_bar_deadlift', 'deadlift', V5_WEEKLY_POLICY_VERSION)).toBe(false);
     expect(validateProgrammeWeek).toBeTypeOf('function');
   });
 
@@ -114,9 +116,9 @@ describe('V5-1 hinge slots and deadlift variants', () => {
     // No leg-curl machine, no dumbbell/kettlebell, no bench: no hinge follow-up candidate is eligible.
     const equipment = ['barbell', 'rack', 'cable_machine', 'pull_up_bar', 'leg_press_machine', 'hack_squat_machine'];
     const profile = operatorSnapshot({ equipment });
-    const objectives = resolveWeeklyObjectives('balanced-v1:5', WEEKLY_POLICY_VERSION, profile)!;
+    const objectives = resolveWeeklyObjectives('balanced-v1:5', V5_WEEKLY_POLICY_VERSION, profile)!;
     expect(objectives.some((objective) => objective.id === 'hingeFollow')).toBe(false);
-    const requirements = defineWeeklyRequirements(5, profile, WEEKLY_POLICY_VERSION);
+    const requirements = defineWeeklyRequirements(5, profile, V5_WEEKLY_POLICY_VERSION);
     expect(requirements.find((row) => row.id === 'hingeHeavy')!.exposureSetCounts).toEqual([V5_SESSION_CAPS.perExerciseSets]);
     expect(requirements.find((row) => row.id === 'deadlift')!.exposureSetCounts).toEqual([V5_SESSION_CAPS.perExerciseSets]);
     const plan = operatorPlan(5, { equipment });
@@ -261,7 +263,7 @@ describe('V5-8 two-day policies', () => {
   it('three- and four-day split preferences resolve to v5 tables', () => {
     for (const [days, preference] of [[3, 'full_body'], [4, 'upper_lower']] as const) {
       const plan = operatorPlan(days, { splitPreference: preference });
-      expect(plan.weeks[0].compilation!.policyVersion).toBe(WEEKLY_POLICY_VERSION);
+      expect(plan.weeks[0].compilation!.policyVersion).toBe(V5_WEEKLY_POLICY_VERSION);
       expect(plan.weeks[0].compilation!.requirements.some((row) => row.owner === 'core')).toBe(true);
     }
   });
@@ -326,7 +328,7 @@ describe('compiler API', () => {
   it('compiles a frozen version on request without changing the current default', () => {
     const plan = operatorPlan(5);
     const calendar = Object.values(plan.weeks[0].days);
-    expect(compileProgrammeWeek(calendar, plan.programme!.input, { daysPerWeek: 5, strategyId: 'balanced-v1:5' }).policyVersion).toBe(WEEKLY_POLICY_VERSION);
+    expect(compileProgrammeWeek(calendar, plan.programme!.input, { daysPerWeek: 5, strategyId: 'balanced-v1:5' }, V5_WEEKLY_POLICY_VERSION).policyVersion).toBe(V5_WEEKLY_POLICY_VERSION);
     expect(compileProgrammeWeek(calendar, plan.programme!.input, { daysPerWeek: 5, strategyId: 'balanced-v1:5' }, V4_WEEKLY_POLICY_VERSION).policyVersion).toBe(V4_WEEKLY_POLICY_VERSION);
     expect(buildFourWeekPlan).toBeTypeOf('function');
   });

@@ -1,0 +1,46 @@
+{
+  "2-day": {
+    "plan": "6589a3e30be66f3d7267171ed117757c8926d83d0228f3627e2fd2ffbe33eaa9",
+    "sessions": "68576fa8b81e43074a2f9c00b6607f289abd60256429cc344be140f9312a47cc"
+  },
+  "2-day full equipment": {
+    "plan": "7487e6e192aa5650c0a5cc1fddc6a3a6542d14d80fee05647373a14550f29fed",
+    "sessions": "3e7927c7c99778c2518a4924ba969f0b2b150055b207699898bde11c6e1b6647"
+  },
+  "3-day": {
+    "plan": "16c38ffd48f719910032fc604a414b9cc8a65ec0456cc82afd603739b87b4d08",
+    "sessions": "f6dd7c9d6c26e785147485fb2dd1309cae2822d80caa9db4cd18255c1c042396"
+  },
+  "3-day full equipment": {
+    "plan": "8022892fe6ea31c7f38ec1613d82deaecf5787c6e1723114bf4ca66977ce0d92",
+    "sessions": "f93d96a0f5eb696f243151fe914985fc254ecd552d457c75872a6f9db284254f"
+  },
+  "4-day": {
+    "plan": "d45ba832edc17504db31f9e2aff5cd780ff2178e89ace39447a78fad157ac2b9",
+    "sessions": "161576afdc46f1f18fe2347d29f7b4e72541c4ad28c1ecd9f710178e1a1a5456"
+  },
+  "4-day full equipment": {
+    "plan": "826a079fddf362c5f0cf19df3401084795075ea57ab7d9c1599e6dfea6941df7",
+    "sessions": "8c4da86b2d382cf79d7a84d36a44d97c7d612dc9aed23be246bc235246d06069"
+  },
+  "5-day": {
+    "plan": "dddde183f3a379dea8c181f5a65b6989bd6028893fd3b58b2591adbcd5e0cc65",
+    "sessions": "77280a2edbad0a911cbf367a2fe84baf2c720aa58aedddc9a84f7c2f57a05f2f"
+  },
+  "5-day full equipment": {
+    "plan": "e987ad6f2ef74024dfa9ddbf6093b65fc18abda5ae54917576a19e812ca92985",
+    "sessions": "32a118925bf6f88061c47b76ef5bd8d11a35570416c1b2230af4bbc9a5a27dc7"
+  },
+  "6-day": {
+    "plan": "4e6c7c1583801feec02a8b9256416733bfef265e36017aa1db5476522745e819",
+    "sessions": "088fa1aa6cad3fe1c6279c4f0b812955be78256466513210b503382dfa03badb"
+  },
+  "6-day full equipment": {
+    "plan": "44d11d2b179c319b1dea7572275a6d644bfde797d340efa7f5c2dcb877ff2310",
+    "sessions": "061ad7e6720e92f1a7f9c61a2a7803e7e4284b070d92ffc410b5aff6f4522232"
+  },
+  "2-day upper_lower": {
+    "plan": "a98b1801cc824ce0bed38025bcfb1cce252427105a0a9337ec0f731b52c4d2e2",
+    "sessions": "b1325ac5a6fb766407ba813bd0aaf106d1d91df220a1dcc064af6edc19d1262f"
+  }
+}

@@ -5,6 +5,7 @@ import { materializePlannedSessionItems, plannedItemsForSession } from '../build
 import { completedPerformanceHistory, PERFORMANCE_HISTORY_SOURCE, type PerformanceHistoryItem } from '../performanceHistory';
 import { getExerciseById, getRepRange, suggestPrescription } from '../engine';
 import { epleyRestartReps } from '../progression';
+import { V5_WEEKLY_POLICY_VERSION } from '../weeklyProgrammeTypes';
 import { prescribeReplacement } from '../exerciseSubstitution';
 import type { TrainingProfileRow, TrainingSessionItemRow } from '../../api';
 import type { TrainingProfileSnapshot, SessionPlan, UserState } from '../types';
@@ -19,7 +20,9 @@ const profile = (goals = goalsA): TrainingProfileSnapshot => ({ goals, experienc
   constraints: { injuries: [], forbiddenMovements: [], preferences: { muscle_frequency_preference: 'twice' } }, baselines: {} });
 function setup(goals = goalsA) {
   const snapshot = profile(goals);
-  const plan = buildFourWeekPlan(snapshot as unknown as TrainingProfileRow, [1, 2, 3, 4, 5], new Date('2026-11-02T12:00:00Z'));
+  const plan = buildFourWeekPlan(snapshot as unknown as TrainingProfileRow, [1, 2, 3, 4, 5], new Date('2026-11-02T12:00:00Z'),
+    // This suite follows one isolation range (getRepRange); v6 ranges are covered by weeklyPolicyV6.test.ts.
+    { policyVersion: V5_WEEKLY_POLICY_VERSION });
   const session = [...programmeWeekProposal(plan, 1, snapshot).values()].find(s => s.exercises.some(e => e.exerciseId === id))!;
   return { snapshot, plan, session };
 }

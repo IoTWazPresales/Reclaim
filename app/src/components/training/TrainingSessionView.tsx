@@ -113,6 +113,8 @@ import {
   RECLAIM_SCREEN_TOP_INSET,
 } from '@/theme/reclaimScreenLayout';
 import RestTimer from './RestTimer';
+import EffortCheck from './EffortCheck';
+import { effortCheckTarget, type EffortTarget } from '@/lib/training/effortCheck';
 import { useRestCountdown } from './useRestCountdown';
 import FullSessionPanel, { type ExerciseCompletionStatus } from './FullSessionPanel';
 import PostSessionMoodPrompt from './PostSessionMoodPrompt';
@@ -1081,6 +1083,33 @@ function TrainingSessionView({
     [currentItem, setLogsQ.data, qc, sessionId, isEnded, handleSetComplete, refreshOfflineCount],
   );
 
+  /** Exercises whose effort question was answered or skipped on this screen. */
+  const [effortHandled, setEffortHandled] = useState<ReadonlySet<string>>(() => new Set());
+  const effortTarget = isEnded ? null : effortCheckTarget(itemsWithOverrides, getExerciseById, effortHandled, Date.now());
+  const handleEffort = useCallback(
+    async (target: EffortTarget, rpe: number | null) => {
+      setEffortHandled((prev) => new Set(prev).add(target.itemId));
+      if (rpe == null) return;
+      const { itemId, exerciseId, setIndex, weight, reps, completedAt } = target;
+      const setLogId = buildSetLogId(itemId, setIndex);
+      try {
+        // Same path as an edited set: the answer is that set's RPE.
+        const { wroteOnline } = await applySetEdit({ sessionId, sessionItemId: itemId, exerciseId, setIndex, setLogId, weight, reps, rpe, completedAt });
+        patchSessionItemPerformedInCache(qc, sessionId, itemId, { setIndex, weight, reps, rpe, completedAt });
+        patchSetLogInCache(qc, itemId, { id: setLogId, exerciseId, setIndex, weight, reps, rpe, completedAt });
+        if (!wroteOnline) refreshOfflineCount();
+      } catch (error) {
+        logger.warn('[EFFORT_CHECK] answer not saved', error);
+        setEffortHandled((prev) => {
+          const next = new Set(prev);
+          next.delete(itemId);
+          return next;
+        });
+      }
+    },
+    [qc, sessionId, refreshOfflineCount],
+  );
+
   // Publish a session-only replacement only after guarded persistence succeeds.
   const handleReplaceExercise = useCallback(
     async ({ newExerciseId, scope }: { newExerciseId: string; scope: 'session' | 'program' }) => {
@@ -2031,6 +2060,15 @@ function TrainingSessionView({
             </Card.Content>
           </Card>
         )}
+
+        {effortTarget ? (
+          <EffortCheck
+            key={effortTarget.itemId}
+            exerciseName={effortTarget.exerciseName}
+            onSelect={(rpe) => void handleEffort(effortTarget, rpe)}
+            onDismiss={() => void handleEffort(effortTarget, null)}
+          />
+        ) : null}
 
         {/* Single-set focus: rest countdown OR set card */}
         {exercise && !isEnded && (() => {

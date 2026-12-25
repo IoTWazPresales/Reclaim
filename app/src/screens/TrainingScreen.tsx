@@ -53,6 +53,7 @@ import {
   logTrainingEvent,
   getActiveProgramInstance,
   getProgramDays,
+  moveProgramDay,
   updateTrainingSession,
   deleteTrainingSession,
 } from '@/lib/api';
@@ -62,6 +63,14 @@ import { getQueueSize } from '@/lib/training/offlineQueue';
 import { clearBufferedSessionWrites } from '@/lib/training/sessionWriteBuffer';
 import TrainingSetupScreen from './training/TrainingSetupScreen';
 import type { SessionPlan, SessionTemplate, MovementIntent, TrainingProfileSnapshot } from '@/lib/training/types';
+import { suggestCatchUp, withCatchUpWork, type CatchUpDay, type DateMove } from '@/lib/training/missedSessions';
+import {
+  emptyChoices,
+  readMissedSessionChoices,
+  resolvedDayIds,
+  saveMissedSessionChoices,
+  type MissedSessionChoices,
+} from '@/lib/training/missedSessionChoices';
 import { logger } from '@/lib/logger';
 import TrainingSessionView from '@/components/training/TrainingSessionView';
 import TrainingHistoryView from '@/components/training/TrainingHistoryView';
@@ -69,6 +78,7 @@ import AlertSetupCard from '@/components/training/AlertSetupCard';
 import SessionPreviewModal from '@/components/training/SessionPreviewModal';
 import GuidedPrepScreen from '@/components/training/GuidedPrepScreen';
 import WeekView from '@/components/training/WeekView';
+import MissedSessionCard, { weekdayName } from '@/components/training/MissedSessionCard';
 import WeeklyProgrammeReview from '@/components/training/WeeklyProgrammeReview';
 import FourWeekPreview from '@/components/training/FourWeekPreview';
 import { formatEstimatedDuration } from '@/components/training/uiFormat';
@@ -638,6 +648,23 @@ export default function TrainingScreen() {
     [planningSeed?.status, previousPrescriptions],
   );
 
+  // Missed sessions: the user's answers, then the lifts they chose to add to later sessions.
+  const missedChoicesQ = useQuery({
+    queryKey: ['training:missedSessionChoices', activeProgramQ.data?.id],
+    queryFn: () => readMissedSessionChoices(activeProgramQ.data!.id),
+    enabled: !!activeProgramQ.data,
+    staleTime: Infinity,
+  });
+  const missedChoices = missedChoicesQ.data;
+  const withAcceptedLifts = useCallback(
+    (programDayId: string, plan: SessionPlan, week: Map<number, SessionPlan>): SessionPlan =>
+      withCatchUpWork(plan, (missedChoices?.spread ?? []).flatMap((choice) => choice.lifts.filter((lift) => lift.dayId === programDayId).flatMap((lift) => {
+        const item = week.get(choice.dayIndex)?.exercises.find((entry) => entry.exerciseId === lift.exerciseId);
+        return item ? [{ item, sets: lift.sets, fromLabel: choice.label }] : [];
+      }))),
+    [missedChoices],
+  );
+
   const weekSessionVolume = useMemo(() => {
     const program = activeProgramQ.data;
     // Without history nothing is planned: baselines would undo earned progression.
@@ -662,7 +689,7 @@ export default function TrainingScreen() {
     for (const day of orderedDays) {
       if (!weeks.has(day.week_index)) weeks.set(day.week_index, programmeWeekProposal(program.plan, day.week_index, snapshot, { adaptiveTrainingEnabled }));
       const proposal = weeks.get(day.week_index)?.get(day.day_index) ?? buildProgramDaySession(programDayInput(day, program.plan), snapshot, { adaptiveTrainingEnabled });
-      plansByDate.set(String(day.date), repeatPrevious(proposal));
+      plansByDate.set(String(day.date), repeatPrevious(withAcceptedLifts(day.id, proposal, weeks.get(day.week_index)!)));
     }
     const summaryEntries = frozenWeekQ.isSuccess ? orderedDays.map(day => ({
       proposal: plansByDate.get(String(day.date))!, frozen: frozenWeekQ.data?.[day.id],
@@ -673,7 +700,7 @@ export default function TrainingScreen() {
       muscleSessionCounts,
       plansByDate,
     };
-  }, [activeProgramQ.data, programDaysWeekForUI, planningSeed, canShowPlans, repeatPrevious, adaptiveTrainingEnabled, frozenWeekQ.data, frozenWeekQ.isSuccess]);
+  }, [activeProgramQ.data, programDaysWeekForUI, planningSeed, canShowPlans, repeatPrevious, withAcceptedLifts, adaptiveTrainingEnabled, frozenWeekQ.data, frozenWeekQ.isSuccess]);
 
   const buildPlanForProgramDay = useCallback(
     (programDay: any) => {
@@ -686,10 +713,12 @@ export default function TrainingScreen() {
         program.profile_snapshot as TrainingProfileSnapshot,
         planningSeed,
       );
-      return repeatPrevious(programmeWeekProposal(program.plan, programDay.week_index, snapshot, { adaptiveTrainingEnabled }).get(programDay.day_index)
-        ?? buildProgramDaySession(programDayInput(programDay, program.plan), snapshot, { adaptiveTrainingEnabled }));
+      const week = programmeWeekProposal(program.plan, programDay.week_index, snapshot, { adaptiveTrainingEnabled });
+      const proposal = week.get(programDay.day_index)
+        ?? buildProgramDaySession(programDayInput(programDay, program.plan), snapshot, { adaptiveTrainingEnabled });
+      return repeatPrevious(withAcceptedLifts(programDay.id, proposal, week));
     },
-    [activeProgramQ.data, planningSeed, canShowPlans, repeatPrevious, weekSessionVolume, adaptiveTrainingEnabled],
+    [activeProgramQ.data, planningSeed, canShowPlans, repeatPrevious, withAcceptedLifts, weekSessionVolume, adaptiveTrainingEnabled],
   );
 
   /**
@@ -1205,6 +1234,52 @@ export default function TrainingScreen() {
     return typeof fromProgram === 'number' ? fromProgram : null;
   }, [programDaysWeekForUI]);
 
+  // Missed session of the current week: an offer only. It needs that week on screen, its started
+  // sessions and its plans; a session in progress hides it.
+  const todayYMD = toYMD(new Date());
+  const missedSuggestion = useMemo(() => {
+    const [monday, sunday] = [toYMD(weekStart), toYMD(weekEnd)];
+    if (inProgressSession || !missedChoices || !frozenWeekQ.isSuccess || todayYMD < monday || todayYMD > sunday) return null;
+    const plansByDayIndex = new Map<number, SessionPlan>();
+    for (const day of programDaysWeekForUI) {
+      const plan = weekSessionVolume.plansByDate.get(String(day.date));
+      if (plan) plansByDayIndex.set(day.day_index, plan);
+    }
+    if (!plansByDayIndex.size) return null;
+    const later = programDaysFourWeekForUI.filter((day) => String(day.date) > sunday);
+    const days: CatchUpDay[] = [...programDaysWeekForUI, ...later].map((day) => ({
+      id: String(day.id), date: String(day.date), label: day.label,
+      done: frozenWeekQ.data?.[day.id] !== undefined,
+      plan: plansByDayIndex.get(day.day_index) ?? null,
+    }));
+    return suggestCatchUp({ days, today: todayYMD, weekStart: monday, weekEnd: sunday, resolvedDayIds: resolvedDayIds(missedChoices) });
+  }, [weekStart, weekEnd, todayYMD, inProgressSession, missedChoices, frozenWeekQ.isSuccess, frozenWeekQ.data, programDaysWeekForUI, programDaysFourWeekForUI, weekSessionVolume.plansByDate]);
+
+  const [missedBusy, setMissedBusy] = useState(false);
+  /** Last answer, so it can be undone. */
+  const [missedUndo, setMissedUndo] = useState<{ message: string; moves?: DateMove[]; choices?: MissedSessionChoices } | null>(null);
+  const saveMissedChoices = useCallback(async (next: MissedSessionChoices) => {
+    await saveMissedSessionChoices(next);
+    qc.setQueryData(['training:missedSessionChoices', next.programId], next);
+  }, [qc]);
+  const answerMissed = useCallback(async (work: () => Promise<typeof missedUndo>) => {
+    setMissedBusy(true);
+    try {
+      setMissedUndo(await work());
+    } catch (e: any) {
+      logger.warn('[MISSED_SESSION] change not saved', e);
+      Alert.alert('Not changed', e?.message || 'Your plan could not be changed. Check your connection and try again.');
+    } finally {
+      // A swap is two writes; the week is read again whether both, one or none arrived.
+      await qc.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith('training:programDays') });
+      await qc.invalidateQueries({ queryKey: ['training:frozenWeek'] });
+      setMissedBusy(false);
+    }
+  }, [qc]);
+  const moveDays = useCallback(async (moves: DateMove[]) => {
+    for (const move of moves) await moveProgramDay(move.dayId, move.to);
+  }, []);
+
   // Find next session (first program day >= today)
   const nextSession = useMemo(() => {
     if (!programDaysFourWeekQ.data || programDaysFourWeekQ.data.length === 0) return null;
@@ -1623,6 +1698,55 @@ export default function TrainingScreen() {
                   </Text>
                 </InformationalCard>
               </View>
+            ) : null}
+            {missedUndo && !inProgressSession ? (
+              <View style={{ marginBottom: appTheme.spacing.lg }}>
+                <InformationalCard marginBottom={0} style={utilitySurface}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: appTheme.spacing.sm }}>
+                    <Text variant="bodyMedium" style={{ flex: 1, color: theme.colors.onSurface }}>{missedUndo.message}</Text>
+                    <Button
+                      mode="text"
+                      compact
+                      disabled={missedBusy}
+                      onPress={() => void answerMissed(async () => {
+                        if (missedUndo.moves) {
+                          await moveDays([...missedUndo.moves].reverse().map((move) => ({ ...move, from: move.to, to: move.from })));
+                        }
+                        if (missedUndo.choices) await saveMissedChoices(missedUndo.choices);
+                        return null;
+                      })}
+                    >
+                      Undo
+                    </Button>
+                  </View>
+                </InformationalCard>
+              </View>
+            ) : null}
+            {missedSuggestion ? (
+              <MissedSessionCard
+                suggestion={missedSuggestion}
+                today={todayYMD}
+                busy={missedBusy}
+                onReschedule={() => void answerMissed(async () => {
+                  const moves = missedSuggestion.reschedule!.moves;
+                  await moveDays(moves);
+                  return { moves, message: moves.map((move) => `${move.label} is now ${move.to === todayYMD ? 'today' : `on ${weekdayName(move.to)}`}.`).join(' ') };
+                })}
+                onSpread={() => void answerMissed(async () => {
+                  const before = missedChoices ?? emptyChoices(activeProgramQ.data!.id);
+                  const day = programDaysWeekForUI.find((entry) => String(entry.id) === missedSuggestion.missed.id)!;
+                  await saveMissedChoices({ ...before, spread: [...before.spread, {
+                    missedDayId: missedSuggestion.missed.id, label: missedSuggestion.missed.label, weekIndex: day.week_index, dayIndex: day.day_index,
+                    lifts: missedSuggestion.spread!.map(({ exerciseId, sets, dayId }) => ({ exerciseId, sets, dayId })),
+                  }] });
+                  return { choices: before, message: `The main lifts from ${missedSuggestion.missed.label} were added to your next sessions.` };
+                })}
+                onLeave={() => void answerMissed(async () => {
+                  const before = missedChoices ?? emptyChoices(activeProgramQ.data!.id);
+                  await saveMissedChoices({ ...before, left: [...before.left, missedSuggestion.missed.id] });
+                  return null;
+                })}
+              />
             ) : null}
             {inProgressSession ? (
               <View style={{ marginBottom: appTheme.spacing.lg }}>

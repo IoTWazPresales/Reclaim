@@ -75,20 +75,21 @@ describe('R10 independent reviewer adversarial probes', () => {
     }
   });
 
-  it('five-day chest follow-up is isolation and no own baseline leaks into uncalibrated fly load', () => {
+  it('five-day chest follow-up is a fly or an incline press and no own baseline leaks into uncalibrated fly load', () => {
     const setup = fixture('build_muscle', 'twice');
     const goals = { build_muscle: 0.5, build_strength: 0.5, lose_fat: 0, get_fitter: 0 };
     const profile = { ...setup.profile, goals, baselines: { barbell_bench_press: 150 } };
     const snapshot = { ...setup.snapshot, goals, baselines: { barbell_bench_press: 150 } };
     const plan = buildFourWeekPlan(profile, [1, 2, 3, 4, 5], new Date(2026, 9, 12));
-    const flyIds = ['dumbbell_flyes', 'cable_chest_flyes', 'pec_deck'];
+    // v6 (V6-3): Wednesday's second chest exercise is an incline press where the equipment has one.
+    const followIds = ['dumbbell_flyes', 'cable_chest_flyes', 'pec_deck', 'incline_bench_press'];
     for (const week of [1, 2, 3, 4]) {
       const delivered = programmeWeekProposal(plan, week, snapshot);
       for (const day of [1, 3]) {
         const chest = delivered.get(day)!.exercises.filter(e => e.exercise.musclesPrimary.some(m => ['pectorals', 'upper_pectorals', 'lower_pectorals'].includes(m)));
         expect(chest.length).toBe(2);
         expect(chest[0].exerciseId).toBe('barbell_bench_press');
-        expect(flyIds).toContain(chest[1].exerciseId);
+        expect(followIds).toContain(chest[1].exerciseId);
         expect(chest[1].plannedSets.every(s => s.suggestedWeight === 0)).toBe(true);
         expect(chest[1].decisionTrace.progressionReason?.toLowerCase()).toContain('choose a load');
       }

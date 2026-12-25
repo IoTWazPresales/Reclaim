@@ -31,7 +31,9 @@ import {
 import { logger } from '@/lib/logger';
 import { buildFourWeekPlan, generateProgramDays } from '@/lib/training/programPlanner';
 import { programmeWeekProposal } from '@/lib/training/programmeWeekProposal';
-import { getUserSettings } from '@/lib/userSettings';
+import { getUserSettings, updateUserSettings } from '@/lib/userSettings';
+import { EQUIPMENT_GROUPS, FULL_GYM_IDS, shouldOfferNewEquipment } from '@/lib/training/equipmentOptions';
+import { DEFAULT_DUMBBELL_INCREMENT_KG, DUMBBELL_INCREMENT_OPTIONS_KG } from '@/lib/training/exerciseLoadingProfile';
 import { assertStartableProgramme } from '@/lib/training/buildProgramDaySession';
 import type { ExperienceLevel, TrainingGoal } from '@/lib/training/types';
 import { resolveExperienceLevel } from '@/lib/training/experienceLevel';
@@ -64,28 +66,6 @@ const GOAL_LABELS: Record<TrainingGoal, string> = {
   lose_fat: 'Lose Fat',
   get_fitter: 'Get Fitter',
 };
-
-/** IDs must match catalog `equipment` / `equipmentAny` tokens after normalizeEquipmentIds */
-const EQUIPMENT_OPTIONS = [
-  { id: 'barbell', label: 'Barbell' },
-  { id: 'rack', label: 'Squat rack' },
-  { id: 'bench', label: 'Bench' },
-  { id: 'dumbbells', label: 'Dumbbells' },
-  { id: 'cable_machine', label: 'Cable machine' },
-  { id: 'pull_up_bar', label: 'Pull-up bar' },
-  { id: 'kettlebells', label: 'Kettlebells' },
-  { id: 'floor', label: 'Floor / space' },
-  { id: 'leg_press_machine', label: 'Leg press' },
-  { id: 'hack_squat_machine', label: 'Hack squat' },
-  { id: 't_bar_row_machine', label: 'T-bar row station' },
-  { id: 'chest_press_machine', label: 'Chest press machine' },
-  { id: 'dip_station', label: 'Dip station' },
-  { id: 'trap_bar', label: 'Trap bar' },
-  { id: 'ez_bar', label: 'EZ bar' },
-  { id: 'landmine', label: 'Landmine' },
-  { id: 'smith_machine', label: 'Smith machine' },
-  { id: 'cardio', label: 'Cardio equipment' },
-];
 
 const CONSTRAINT_OPTIONS = [
   { id: 'no_overhead', label: 'No Overhead Pressing' },
@@ -181,6 +161,8 @@ export default function TrainingSetupScreen({ onComplete }: TrainingSetupScreenP
   const [timeEnd, setTimeEnd] = useState(10);
 
   const [equipment, setEquipment] = useState<string[]>(['barbell', 'dumbbells', 'bench']);
+  /** Null until the user picks one, so an untouched wizard never overwrites the saved setting. */
+  const [dumbbellStep, setDumbbellStep] = useState<number | null>(null);
   const [constraints, setConstraints] = useState<string[]>([]);
   const [includeSkillWork, setIncludeSkillWork] = useState(false);
   const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>('beginner');
@@ -220,6 +202,11 @@ export default function TrainingSetupScreen({ onComplete }: TrainingSetupScreenP
     retry: false,
     staleTime: 30000,
   });
+
+  const userSettingsQ = useQuery({ queryKey: ['user:settings'], queryFn: getUserSettings, staleTime: 60_000 });
+  const shownDumbbellStep = dumbbellStep ?? userSettingsQ.data?.dumbbellIncrementKg ?? DEFAULT_DUMBBELL_INCREMENT_KG;
+  /** Profiles saved before the leg machines and benches were offered. */
+  const offerNewEquipment = !!profileQ.data && shouldOfferNewEquipment((profileQ.data.equipment_access ?? []).map(String));
 
   // Hydrate UI state from saved profile (prefill)
   useEffect(() => {
@@ -351,7 +338,12 @@ export default function TrainingSetupScreen({ onComplete }: TrainingSetupScreenP
       }
       saveInFlightRef.current = true;
       // N-0076 B4: the user's equipment steps govern the loads this build rounds to.
-      await getUserSettings();
+      if (dumbbellStep != null) {
+        await updateUserSettings({ dumbbellIncrementKg: dumbbellStep });
+        void qc.invalidateQueries({ queryKey: ['user:settings'] });
+      } else {
+        await getUserSettings();
+      }
 
       const { profile: decisionProfile, profileWrite, programSnapshot, selectedWeekdaysJs } = prepareTrainingSetup(draft);
       const timeWindow: any = {};
@@ -792,22 +784,65 @@ export default function TrainingSetupScreen({ onComplete }: TrainingSetupScreenP
 
         {step === 'equipment' && (
           <View>
-            <Text style={{ marginBottom: appTheme.spacing.lg, color: theme.colors.onSurfaceVariant }} numberOfLines={2}>
-              Select all equipment you have access to:
+            <Text style={{ marginBottom: appTheme.spacing.md, color: theme.colors.onSurfaceVariant }}>
+              Pick everything you can use. Reclaim only plans exercises this equipment allows.
             </Text>
-
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: appTheme.spacing.sm, alignItems: 'flex-start' }}>
-              {EQUIPMENT_OPTIONS.map((opt) => (
-                <Chip
-                  key={opt.id}
-                  selected={equipment.includes(opt.id)}
-                  onPress={() => toggleEquipment(opt.id)}
-                  style={{ marginBottom: 0 }}
-                >
-                  {opt.label}
-                </Chip>
-              ))}
+            {offerNewEquipment ? (
+              <InformationalCard marginBottom={appTheme.spacing.md}>
+                <Text style={{ color: theme.colors.onSurface }}>
+                  This list was missing leg curl, leg extension, calf machines and incline benches. Add any your gym has so they can be used in your plan.
+                </Text>
+              </InformationalCard>
+            ) : null}
+            <View style={{ flexDirection: 'row', gap: appTheme.spacing.sm, marginBottom: appTheme.spacing.md }}>
+              <Button mode="outlined" onPress={() => setEquipment((prev) => Array.from(new Set([...prev, ...FULL_GYM_IDS])))}>
+                Full gym
+              </Button>
+              <Button mode="text" onPress={() => setEquipment([])} disabled={equipment.length === 0}>
+                Clear
+              </Button>
             </View>
+
+            {EQUIPMENT_GROUPS.map((group) => (
+              <View key={group.title} style={{ marginBottom: appTheme.spacing.md }}>
+                <Text variant="labelLarge" style={{ marginBottom: appTheme.spacing.xs, color: theme.colors.onSurface }}>
+                  {group.title}
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: appTheme.spacing.sm, alignItems: 'flex-start' }}>
+                  {group.options.map((opt) => (
+                    <Chip
+                      key={opt.id}
+                      selected={equipment.includes(opt.id)}
+                      onPress={() => toggleEquipment(opt.id)}
+                      style={{ marginBottom: 0 }}
+                    >
+                      {opt.label}
+                    </Chip>
+                  ))}
+                </View>
+              </View>
+            ))}
+
+            {equipment.includes('dumbbells') ? (
+              <View>
+                <Text variant="labelLarge" style={{ color: theme.colors.onSurface }}>How big is the jump between your dumbbells?</Text>
+                <Text variant="bodySmall" style={{ marginBottom: appTheme.spacing.xs, color: theme.colors.onSurfaceVariant }}>
+                  Your next weights only use dumbbells that exist.
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: appTheme.spacing.sm }}>
+                  {DUMBBELL_INCREMENT_OPTIONS_KG.map((kg) => (
+                    <Chip
+                      key={`db-${kg}`}
+                      selected={shownDumbbellStep === kg}
+                      onPress={() => setDumbbellStep(kg)}
+                      accessibilityLabel={`Dumbbells go up in ${kg} kilograms`}
+                    >
+                      {`${kg} kg`}
+                    </Chip>
+                  ))}
+                </View>
+              </View>
+            ) : null}
           </View>
         )}
 

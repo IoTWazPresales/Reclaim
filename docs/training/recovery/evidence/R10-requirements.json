@@ -97,6 +97,108 @@
     "requiredFirstOwnersByFiveDayOrdinal": ["pectorals", "quadriceps", "anterior_deltoids", "lats", "hamstrings"],
     "firstOwnersProvenance": "Brief item 3 order: Wednesday's first strength exposure is the overhead press; the bench repeat is a hypertrophy exposure and follows it."
   },
+  "balancedHalfMuscleHalfStrengthV6": {
+    "appliesTo": "New builds under weekly policy weekly-20261225-v6. Saved v5 programmes keep balancedHalfMuscleHalfStrengthV5 above.",
+    "provenance": "docs/training/ROUTINE_AUDIT.md#weekly-policy-v6-2026-12-25 (operator request 2026-12-25)",
+    "goals": {
+      "build_muscle": 0.5,
+      "build_strength": 0.5,
+      "lose_fat": 0,
+      "get_fitter": 0
+    },
+    "roleRule": "As v4, plus: an own-load lift whose lead exercise is bodyweight takes the strength role only with an entered, eligible added-load variant; otherwise it is a hypertrophy exposure. A hypertrophy exposure of a compound slot rests 120 s. v6: the heavy row is always a hypertrophy exposure.",
+    "bodyweightLeadLiftsWithoutAddedLoad": ["pull_ups"],
+    "dose": {
+      "strength": {
+        "sets": 4,
+        "reps": 5,
+        "restSeconds": 180,
+        "repRange": [3, 6]
+      },
+      "hypertrophy": {
+        "sets": 4,
+        "reps": 8,
+        "restSeconds": 120,
+        "repRange": [6, 12]
+      },
+      "accessory": {
+        "sets": 3,
+        "reps": 9,
+        "restSeconds": 90,
+        "repRange": [7, 12]
+      },
+      "isolation": {
+        "sets": 2,
+        "reps": 11,
+        "restSeconds": 55,
+        "repRange": [9, 14]
+      },
+      "support": {
+        "sets": 3,
+        "reps": 11,
+        "restSeconds": 55,
+        "repRange": [9, 14]
+      },
+      "core": {
+        "sets": 3,
+        "reps": 11,
+        "restSeconds": 55,
+        "repRange": [9, 14]
+      }
+    },
+    "doseProvenance": "v5 doses except isolation ranges (V6-1): 8-12 for flyes, curls, triceps and shrugs; 9-14 for lateral raises, rear delts, calves and core at equal muscle and strength goals. Target is the range midpoint, rounded down.",
+    "sessionCaps": "No session time cap and no session total-set cap; per exercise <= 5 sets and per owner muscle per session <= 10 sets (D-P2-01 amendment, Warren-approved 2026-11-05).",
+    "inDayOrder": ["strength", "hypertrophy", "accessory", "isolation|support", "core"],
+    "majorOwnerExposuresPerWeek": 2,
+    "weeklySetsPerMajorOwner": {
+      "2": {
+        "pectorals": 10,
+        "lats": 8,
+        "quadriceps": 8,
+        "hamstrings": 8
+      },
+      "3": {
+        "pectorals": 10,
+        "lats": 11,
+        "quadriceps": 11,
+        "hamstrings": 11
+      },
+      "4": {
+        "pectorals": 12,
+        "lats": 14,
+        "quadriceps": 14,
+        "hamstrings": 14
+      },
+      "5": {
+        "pectorals": 12,
+        "lats": 14,
+        "quadriceps": 14,
+        "hamstrings": 14
+      },
+      "6": {
+        "pectorals": 12,
+        "lats": 14,
+        "quadriceps": 14,
+        "hamstrings": 14
+      }
+    },
+    "weeklyCoreSets": {
+      "2": 6,
+      "3": 6,
+      "4": 6,
+      "5": 6,
+      "6": 9
+    },
+    "weeklySetsProvenance": "v5 totals with this equipment (no incline bench, so V6-3 keeps the second fly). Core (V6-4): four and five days two slots per week, 3 sets each.",
+    "requiredFirstOwnersByFiveDayOrdinal": ["pectorals", "quadriceps", "anterior_deltoids", "lats", "hamstrings"],
+    "firstOwnersProvenance": "Brief item 3 order: Wednesday's first strength exposure is the overhead press; the bench repeat is a hypertrophy exposure and follows it.",
+    "hypertrophyOnlyRequirements": ["row-heavy"],
+    "moderateIsolation": {
+      "requirements": ["fly", "curl", "pushdown", "shrug"],
+      "reps": 10,
+      "repRange": [8, 12]
+    }
+  },
   "invariants": {
     "maxWorkingSetsPerSession": 24,
     "maxEstimatedMinutesPerSession": 60,

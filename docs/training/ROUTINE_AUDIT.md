@@ -35,6 +35,30 @@ Warren-approved design 2026-11-05. Progression decisions only: no weekly policy,
 
 **A4 Rep restart after a load increase.** External load: restart reps = `floor(30 × (lastWeight × (1 + lastReps / 30) / newWeight − 1))`, the repetitions with the same Epley effort at the new load, clamped to [range minimum, range maximum − 1] so at least one rep step remains before the next increase. Added bodyweight (bodyweight unknown to the engine): restart at range maximum − `ADDED_BW_RESTART_OFFSET` = **2**, clamped to the range. Deload behaviour is unchanged. Rationale: restarting at the range minimum after a ~2.5% load step dropped effort far more than the load rose (e.g. 4×6 → 4×3) and wasted sessions.
 
+## Weekly policy v6 (2026-12-25)
+
+Operator-requested policy for **new builds only** (`weekly-20261225-v6`, node N-0084). Saved v2-v5 programmes rebuild unchanged: `frozenPolicyReplay.test.ts` and `frozenPolicyV5Replay.test.ts` (hashes captured from the code before v6). Everything not listed here is the v5 rule. Constants live in the v6 section of `app/src/lib/training/weeklyProgrammePolicy.ts`.
+
+**V6-1 Isolation ranges (engineering choice).** Flyes, curls, triceps work and shrugs use 8-12 for muscle and strength, 10-15 for fat loss and 12-20 for fitness. Lateral raises, rear-delt work, calves and core use 10-15 for muscle, 8-12 for strength, 12-20 for fat loss and 15-25 for fitness. Goal shares blend the rows, so equal muscle and strength gives 8-12 and 9-14. v5 used one blended range (9-16 at 50/50), which let small lifts climb to 16 repetitions before any weight was added. The pooled evidence already cited below (Schoenfeld et al. 2017, PMID 28834797; Lopez et al. 2021, PMID 33433148) found similar hypertrophy across loads, so this is a progression and preference choice, not a claim that these ranges build more muscle.
+
+**V6-2 Heavy row.** In mixed goals the first weekly row is a hypertrophy exposure (6-12, target 8, 120 s), not a 3-6 strength exposure. Reason: the operator's row estimate fell across the block (93 to 82 kg) while bench rose. One user's log; an engineering judgement.
+
+**V6-3 Incline press.** Four- and five-day weeks replace one of two weekly flyes with an incline barbell press (accessory dose). Without an eligible incline press the place stays a fly. Six days already had one; two and three days are unchanged.
+
+**V6-4 Tables.** Four and five days carry two core exercises a week instead of three, on days 0 and 3. The five-day Wednesday drops from seven exercises to six.
+
+## Progression and missed sessions N-0085 (2026-12-25)
+
+These apply to the next unstarted session of **every** programme, including saved ones, like N-0074 and N-0076. Started and guided sessions keep their frozen sets. Engineering rules on the same RIR-aware Epley relation; no trial is claimed.
+
+**P1 Effort question.** After the last set of an exercise the app asks once: Easy (stored as RPE 6), About right (8), Nothing left (10). Optional. It is saved as that set's RPE through `applySetEdit`; there is no second effort field. Easy with every target met adds one weight step now and restarts at the repetitions that leave two in reserve. About right adds a repetition. Nothing left repeats.
+
+**P2 Large equipment steps.** When one step is a large share of the load (12 to 14 kg), repetitions restart at the same effort down to 6, below the range minimum, instead of being held at a minimum the user cannot reach. Only when even 6 is out of reach (4 to 6 kg) may repetitions pass the range maximum, by at most 5. A uniform logged load now takes precedence over the off-step repeat, so changing the dumbbell step is not a dead end.
+
+**P3 All-out final set.** Two sessions with every repetition done and only the final set above RPE 8 repeat; they no longer trigger the 10% deload. Missed targets still do.
+
+**Missed sessions** (`missedSessions.ts`). Offer only, current week only. First choice: a free day on which no session next to it trains the same muscle hard (4 or more sets), or doing it today and moving today's session to such a day. Alternative: its main lifts added to later sessions, at most two per session, 10 sets per muscle and 28 sets in total. A move updates `training_program_days.date` only; `week_index` and `day_index` still identify the saved plan. Added lifts are kept on the phone and join the proposal before it is frozen. A lift added with fewer sets repeats next time instead of progressing. Calendar events created during setup are not moved.
+
 ## Weekly policy v5 (2026-11-05)
 
 Operator-requested policy for **new builds only** (`weekly-20261105-v5`, node N-0073). Saved `weekly-20261104-v4`, `weekly-20261030-v3` and `weekly-20261014-v2` programmes rebuild unchanged (frozen-version replay tests with the operator profile fixture, 2-5 days and 2-day Upper/Lower), and started or guided sessions keep their frozen sets. Load arithmetic (`progression.ts` formulas, equipment steps) is unchanged. Every v5 number and candidate list lives in one place: the v5 section of `app/src/lib/training/weeklyProgrammePolicy.ts`, each with a pointer to the entry below. Running mode, hybrid run placement (D-P2-03) and the legacy-intents path are not changed.

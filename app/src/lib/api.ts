@@ -3116,6 +3116,22 @@ export async function createProgramDays(
   return (data ?? []) as ProgramDayRow[];
 }
 /**
+ * Move an unstarted programme day to another date. Its week and day_index stay, because they
+ * identify the saved plan; the database allows one day per date in a programme.
+ */
+export async function moveProgramDay(programDayId: string, date: string): Promise<void> {
+  const user = await requireUser();
+  const { data, error } = await supabase
+    .from('training_program_days')
+    .update({ date })
+    .eq('id', programDayId)
+    .eq('user_id', user.id)
+    .select('id');
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error('This training day could not be moved.');
+}
+
+/**
  * Get program day by date
  */
 export async function getProgramDayByDate(date: string): Promise<ProgramDayRow | null> {

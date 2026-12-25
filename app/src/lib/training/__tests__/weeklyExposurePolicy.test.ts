@@ -173,7 +173,7 @@ describe('saved v3 programmes replay unchanged', () => {
     expect(Object.values(built.weeks[0].days).every((day) => day.allocation?.policyVersion === V4)).toBe(true);
     const current = buildFourWeekPlan({ ...snapshot(warrenGoals), constraints: { trainingMode: 'strength' } } as unknown as TrainingProfileRow, [1, 2, 3, 4, 5]);
     expect(current.programme!.policyVersion).toBe(WEEKLY_POLICY_VERSION);
-    expect(WEEKLY_POLICY_VERSION).toBe('weekly-20261105-v5');
+    expect(WEEKLY_POLICY_VERSION).toBe('weekly-20261225-v6');
   });
 });
 

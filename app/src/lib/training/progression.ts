@@ -52,6 +52,20 @@ export const ABOVE_PRESCRIPTION_UNLOGGED_RIR = 0;
  */
 export const CAPACITY_OUTLIER_RATIO = 1.5;
 
+/**
+ * ROUTINE_AUDIT.md N-0085 (P1): a final set reported with at least four
+ * repetitions left (RPE 6 or lower) earns the next load now, not one more rep.
+ */
+export const EASY_FINAL_SET_RPE = 6;
+/**
+ * ROUTINE_AUDIT.md N-0085 (P2): lowest restart after a load increase when one equipment
+ * step is a large share of the load (a 12 kg to 14 kg dumbbell). Reps restart below the
+ * range minimum, at the same effort, instead of climbing past the range maximum.
+ */
+export const COARSE_STEP_MIN_REPS = 6;
+/** ROUTINE_AUDIT.md N-0085 (P2): extra repetitions allowed only when even that restart is out of reach (very light loads). */
+export const COARSE_STEP_EXTRA_REPS = 5;
+
 /** Floating-point tolerance for flooring exact Epley-equivalent integers. Not a policy value. */
 const EPLEY_FLOOR_TOLERANCE = 1e-9;
 
@@ -107,6 +121,29 @@ export function epleyRestartReps(lastWeight: number, lastReps: number, newWeight
   const top = Math.max(min, max - 1);
   const equivalent = Math.floor(lastWeight * (30 + lastReps) / newWeight - 30 + EPLEY_FLOOR_TOLERANCE);
   return Math.min(top, Math.max(min, equivalent));
+}
+
+/** P2: lowest target a loaded prescription in this range may carry. */
+export function coarseStepFloor(repRange: [number, number]): number {
+  return Math.min(repRange[0], COARSE_STEP_MIN_REPS);
+}
+
+/** P2: highest rep target before a load increase; above the range only when the next load would start below the P2 floor. */
+export function coarseStepRangeMaximum(weight: number, step: number, repRange: [number, number]): number {
+  const max = repRange[1];
+  if (!(weight > 0) || !(step > 0)) return max;
+  const needed = Math.ceil((weight + step) * (30 + coarseStepFloor(repRange)) / weight - 30 - EPLEY_FLOOR_TOLERANCE);
+  return Math.min(Math.max(max, needed), max + COARSE_STEP_EXTRA_REPS);
+}
+
+/** P2 with A4: same-effort restart, allowed down to the P2 floor when the step is large. */
+export function loadedRestartReps(lastWeight: number, lastReps: number, newWeight: number, repRange: [number, number]): number {
+  return epleyRestartReps(lastWeight, lastReps, newWeight, [coarseStepFloor(repRange), repRange[1]]);
+}
+
+/** P1: reps at RPE 8 on `newWeight` for a set of `reps` that left at least four in reserve. */
+export function easySetRestartReps(weight: number, reps: number, newWeight: number): number {
+  return Math.floor(weight * (30 + reps + RPE_SCALE_MAX - EASY_FINAL_SET_RPE) / newWeight - 30 - UNLOGGED_RPE_RIR.targetsMet + EPLEY_FLOOR_TOLERANCE);
 }
 
 /** A4: bodyweight is unknown to the engine, so added-bodyweight lifts restart a fixed offset below the maximum. */
@@ -819,7 +856,11 @@ export function decideDoubleProgression(args: {
         ? 'Your first confirmed load establishes a repeat prescription; no increase has been earned yet.'
         : `Your most common logged load, ${fmtKgShort(confirmed)}kg, confirms this exercise; repeat it before any increase.`, confirmed);
     }
-    if (targetReps < repRange[0] || targetReps > repRange[1]) return null;
+    // P1/P2 use the external load itself; bodyweight is unknown to the engine, so those lifts keep the plain range.
+    const externalLoad = !bodyweight && profile.loadDisplayMode !== 'added_bodyweight';
+    const topReps = externalLoad ? coarseStepRangeMaximum(suggestedWeight, step, repRange) : repRange[1];
+    const lowReps = externalLoad ? coarseStepFloor(repRange) : repRange[0];
+    if (targetReps < lowReps || targetReps > topReps) return null;
     // N-0076 (B1): heavier mixed-load work raises the load (upward only; otherwise the rules below decide).
     const capacity = args.capacity;
     if (capacity?.applied && capacity.governingSet && capacity.nextWeight !== undefined && capacity.heaviestTargetLoad !== undefined) {
@@ -831,8 +872,6 @@ export function decideDoubleProgression(args: {
           `Load is set at RPE 8 from that set and never above the ${fmtKgShort(capacity.heaviestTargetLoad)}kg you lifted for ${targetReps}.` +
           (capacity.ignoredSets.length ? ` ${ignoredSetsCopy(capacity)}` : '') };
     }
-    // Never silently round a held load down, or turn an off-step observation into an increase.
-    if (!bodyweight && Math.abs(suggestedWeight / step - Math.round(suggestedWeight / step)) > 1e-6) return repeat('Repeat the recorded prescription; confirm an equipment-compatible load before automatic progression.');
     // A3, extended to the external-load modes by N-0076 (B2): every planned set at one logged load that differs from
     // the prescription makes that load the basis. For external loads, heavier with every target met (RPE within the
     // cap) is success at that load; added bodyweight keeps the approved N-0074 A3 repeat.
@@ -848,12 +887,21 @@ export function decideDoubleProgression(args: {
       }
       return repeat(`Repeat ${planned.length}×${targetReps} at your logged ${profile.loadDisplayMode === 'added_bodyweight' ? 'added ' : ''}load; it differs from the prescription, so no progression is earned yet.`, logged);
     }
+    // Never silently round a held load down, or turn an off-step observation into an increase.
+    if (!bodyweight && Math.abs(suggestedWeight / step - Math.round(suggestedWeight / step)) > 1e-6) return repeat('Repeat the recorded prescription; confirm an equipment-compatible load before automatic progression.');
     if (!args.qualified || !assessment.comparable || args.nextSetCount !== undefined && args.nextSetCount !== planned.length) {
       return repeat('Repeat the frozen targets. Incomplete, adjusted, changed or incomparable work earns neither progression nor a stagnation penalty.');
     }
     if (assessment.success) {
-      const nextReps = calculateNextReps(targetReps, repRange, 'increase');
-      if (targetReps < repRange[1]) return { action: 'progress_reps', nextWeight: suggestedWeight, nextReps, incrementKg: 0,
+      const finalRpe = lastSets[lastSets.length - 1].rpe;
+      if (externalLoad && finalRpe != null && finalRpe <= EASY_FINAL_SET_RPE) {
+        const heavier = Number((suggestedWeight + step).toFixed(6));
+        const reps = Math.min(targetReps, repRange[1], easySetRestartReps(suggestedWeight, targetReps, heavier));
+        if (reps >= lowReps) return { action: 'increase', nextWeight: heavier, nextReps: reps, incrementKg: step,
+          reason: `+${fmtKgShort(step)}kg — you finished ${planned.length}×${targetReps} with 4 or more reps left.` };
+      }
+      const nextReps = calculateNextReps(targetReps, [repRange[0], topReps], 'increase');
+      if (targetReps < topReps) return { action: 'progress_reps', nextWeight: suggestedWeight, nextReps, incrementKg: 0,
         reason: `+1 rep per set — all ${planned.length}×${targetReps} prescribed reps were completed with no reported RPE above ${rpeCap}.` };
       const addedBodyweight = profile.loadDisplayMode === 'added_bodyweight';
       if (bodyweight && addedBodyweight) {
@@ -866,11 +914,13 @@ export function decideDoubleProgression(args: {
         reason: 'The prescribed range maximum was completed. Confirm any added load explicitly; keep the current bodyweight target until then.' };
       const nextWeight = Number((suggestedWeight + step).toFixed(6));
       // A4: restart at the Epley-equivalent reps, not the range minimum.
-      const restart = addedBodyweight ? addedBodyweightRestartReps(repRange) : epleyRestartReps(suggestedWeight, targetReps, nextWeight, repRange);
+      const restart = addedBodyweight ? addedBodyweightRestartReps(repRange) : loadedRestartReps(suggestedWeight, targetReps, nextWeight, repRange);
       return { action: 'increase', nextWeight, nextReps: restart, incrementKg: step,
         reason: `+${fmtKgShort(step)}kg — all ${planned.length}×${targetReps} maximum targets were completed with no reported RPE above ${rpeCap}. Restart at ${restart} reps per set.` };
     }
-    if ((args.holdStreak ?? 0) >= 2 && !bodyweight) {
+    // N-0085 (P3): every rep was done and only the final set was all-out. That earns a repeat, not a lighter load.
+    const onlyFinalSetHard = assessment.hit && lastSets.slice(0, -1).every(set => set.rpe == null || set.rpe <= rpeCap);
+    if ((args.holdStreak ?? 0) >= 2 && !bodyweight && !onlyFinalSetHard) {
       const floor = Math.ceil(getMinimumWeight(exercise) / step) * step;
       const nextWeight = Math.min(suggestedWeight, Math.max(floor, Math.round(suggestedWeight * .9 / step) * step));
       if (nextWeight >= suggestedWeight) return repeat('Two comparable unsuccessful attempts; the equipment minimum prevents a lower load. Repeat and review the load.');

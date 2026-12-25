@@ -34,13 +34,13 @@ export function programme(extra: Partial<TrainingSetupDraft> = {}) {
 
 // Literal requirements from ROUTINE_AUDIT.md, Balanced week (2026-10-09).
 // No defineWeeklyRequirements/policy-table import and no generated targets as oracle.
-// New builds use the v5 oracle section; the v4 and v3 sections remain for saved-programme replay.
-const current = oracle.balancedHalfMuscleHalfStrengthV5;
+// New builds use the v6 oracle section; the earlier sections remain for saved-programme replay.
+const current = oracle.balancedHalfMuscleHalfStrengthV6;
 const majorSets = current.weeklySetsPerMajorOwner as Record<string, Record<string, number>>;
 const coreSets = current.weeklyCoreSets as Record<string, number>;
 const majorOwners = oracle.balancedHalfMuscleHalfStrength.majorOwners;
 type Role = keyof typeof current.dose;
-/** Literal v5 in-day order (strength, hypertrophy, accessory, isolation/support, core). */
+/** Literal in-day order (strength, hypertrophy, accessory, isolation/support, core). */
 const orderRank: Record<Role, number> = { strength: 0, hypertrophy: 1, accessory: 2, isolation: 3, support: 3, core: 4 };
 const region = (owner: string) => ({ upper_pectorals: 'pectorals', lower_pectorals: 'pectorals', gastrocnemius: 'calves', soleus: 'calves', upper_traps: 'traps' }[owner] ?? owner);
 export function inspectBalanced(f: ReturnType<typeof programme>, weekIndex: number, proposals = programmeWeekProposal(f.plan, weekIndex, f.snapshot)) {
@@ -78,13 +78,13 @@ export function inspectBalanced(f: ReturnType<typeof programme>, weekIndex: numb
       const firstOfRequirement = !seenRequirement.has(slot.requirementId);
       seenRequirement.add(slot.requirementId);
       const bodyweightLead = current.bodyweightLeadLiftsWithoutAddedLoad.includes(item.exerciseId);
-      const role: Role = slot.dose === 'heavy' ? (slot.loadPolicy === 'own' && firstOfRequirement && !bodyweightLead ? 'strength' : 'hypertrophy')
+      const role: Role = slot.dose === 'heavy' ? (slot.loadPolicy === 'own' && firstOfRequirement && !bodyweightLead && !current.hypertrophyOnlyRequirements.includes(slot.requirementId) ? 'strength' : 'hypertrophy')
         : slot.dose === 'support' ? (owner === 'core' ? 'core' : 'support') : slot.priority === 'accessory' ? 'accessory' : 'isolation';
       if (orderRank[role] < lastRank) errors.push('order');
       lastRank = orderRank[role];
       const expected = current.dose[role];
       if (item.plannedSets.length !== expected.sets) errors.push('dose');
-      const expectedReps = expected.reps;
+      const expectedReps = current.moderateIsolation.requirements.includes(slot.requirementId) ? current.moderateIsolation.reps : expected.reps;
       const expectedRest = expected.restSeconds;
       for (const [i, set] of item.plannedSets.entries()) {
         if (set.setIndex !== i + 1 || set.targetReps !== expectedReps || set.restSeconds !== expectedRest) errors.push('prescription');

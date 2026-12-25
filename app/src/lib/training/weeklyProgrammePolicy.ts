@@ -1,5 +1,6 @@
 import { BALANCED_SLOT_POLICIES, type BalancedSlot } from './balancedHypertrophy';
-import { usesV5WeeklyPolicy } from './weeklyProgrammeTypes';
+import { usesV5WeeklyPolicy, usesV6WeeklyPolicy } from './weeklyProgrammeTypes';
+import type { GoalWeights, TrainingGoal } from './types';
 
 /** Weekly objectives transcribed from ROUTINE_AUDIT.md balanced week 2026-10-09.
  * Positions are accepted schedule constraints, not new frequency recommendations.
@@ -269,6 +270,60 @@ export const V5_UPPER_LOWER_WEEKLY_OBJECTIVES: WeeklyObjectivePolicy[] = [
   v5('core-antirotation', [[1, 5]]),
 ];
 
+/* ------------------------------------------------------------------------
+ * Weekly policy v6 (weekly-20261225-v6). ROUTINE_AUDIT.md, "Weekly policy v6
+ * (2026-12-25)", entries V6-1 .. V6-4. New builds only. Everything not listed
+ * here is the v5 rule unchanged.
+ * --------------------------------------------------------------------- */
+
+/** V6-1: isolation ranges by goal. Larger single-joint lifts take the moderate row, small-lever lifts the light row. */
+type GoalRanges = Record<TrainingGoal, [number, number]>;
+export const V6_ISOLATION_RANGES: { moderate: GoalRanges; light: GoalRanges } = {
+  moderate: { build_muscle: [8, 12], build_strength: [8, 12], lose_fat: [10, 15], get_fitter: [12, 20] },
+  light: { build_muscle: [10, 15], build_strength: [8, 12], lose_fat: [12, 20], get_fitter: [15, 25] },
+};
+const V6_MODERATE_ISOLATION_IDS: readonly string[] = ['fly', 'curl', 'pushdown', 'shrug'];
+/** Goal-share blend of the V6-1 rows for one isolation requirement. */
+export function v6IsolationRange(requirementId: string, shares: GoalWeights): [number, number] {
+  const rows = V6_ISOLATION_RANGES[V6_MODERATE_ISOLATION_IDS.includes(requirementId) ? 'moderate' : 'light'];
+  const entries = (Object.entries(shares) as Array<[TrainingGoal, number | undefined]>).filter(([goal, share]) => (share ?? 0) > 0 && rows[goal]);
+  const total = entries.reduce((sum, [, share]) => sum + share!, 0);
+  if (!(total > 0)) return [...rows.build_muscle];
+  const end = (side: 0 | 1) => Math.round(entries.reduce((sum, [goal, share]) => sum + (share! / total) * rows[goal][side], 0));
+  return [end(0), Math.max(end(0), end(1))];
+}
+
+/** V6-2: the heavy row is a hypertrophy exposure for mixed goals. */
+export const V6_HYPERTROPHY_ROW_REQUIREMENT_ID = 'row-heavy';
+
+/** V6-3: one incline press a week. Without an eligible incline press its place stays a fly. */
+export const V6_INCLINE_REQUIREMENT_ID = 'inclineFollow';
+export const V6_INCLINE_FALLBACK_REQUIREMENT_ID = 'fly';
+const V6_INCLINE_SLOT: BalancedSlot = { candidates: ['incline_bench_press'], dose: 'follow', intent: 'horizontal_press', priority: 'accessory', compound: true, load: 'none', explicitOnly: true };
+const v6Incline = (positions: Array<[number, number]>): WeeklyObjectivePolicy => ({ id: V6_INCLINE_REQUIREMENT_ID, owner: 'pectorals', slot: V6_INCLINE_SLOT, positions });
+
+/** V6-4: four- and five-day tables. Two, three and six days keep the v5 tables. */
+export const V6_BALANCED_WEEKLY_OBJECTIVES: Record<number, WeeklyObjectivePolicy[]> = {
+  ...V5_BALANCED_WEEKLY_OBJECTIVES,
+  4: [
+    v5('bench', [[0, 0], [2, 1]]), v5('row-heavy', [[0, 1]]), v5('pulldown', [[0, 2]]), v5('fly', [[0, 3]]),
+    v5('lateral', [[0, 4]]), v5('pushdown', [[0, 5]]), v5('core-flexion', [[0, 6]]),
+    v5('squat', [[1, 0]]), v5('hingeHeavy', [[1, 1]]), v5('quadFollow', [[1, 2], [3, 3]]), v5('hingeFollow', [[1, 3], [3, 2]]),
+    v5('calf', [[1, 4], [3, 4]]),
+    v5('ohp', [[2, 0]]), v5('pullUp', [[2, 2]]), v5('row-follow', [[2, 3]]), v6Incline([[2, 4]]), v5('curl', [[2, 5]]), v5('face', [[2, 6]]),
+    v5('deadlift', [[3, 0]]), v5('quadHeavy', [[3, 1]]), v5('core-antirotation', [[3, 5]]),
+  ],
+  5: [
+    v5('bench', [[0, 0], [2, 1]]), v5('row-heavy', [[0, 1]]), v5('pulldown', [[0, 2]]), v5('fly', [[0, 3]]),
+    v5('lateral', [[0, 4], [2, 3]]), v5('curl', [[0, 5], [3, 2]]), v5('core-flexion', [[0, 6]]),
+    v5('squat', [[1, 0]]), v5('hingeHeavy', [[1, 1]]), v5('quadFollow', [[1, 2], [4, 3]]), v5('hingeFollow', [[1, 3], [4, 2]]),
+    v5('calf', [[1, 4], [4, 4]]),
+    v5('ohp', [[2, 0]]), v6Incline([[2, 2]]), v5('pushdown', [[2, 4], [4, 5]]), v5('face', [[2, 5], [3, 3]]),
+    v5('pullUp', [[3, 0]]), v5('row-follow', [[3, 1]]), v5('shrug', [[3, 4]]), v5('core-antirotation', [[3, 5]]),
+    v5('deadlift', [[4, 0]]), v5('quadHeavy', [[4, 1]]),
+  ],
+};
+
 /** Objectives of an approved weekly strategy, or undefined when it is not approved.
  * The policy version selects the table: v5 tables for v5, frozen tables otherwise. */
 export function weeklyObjectivesFor(strategyId: string, policyVersion?: string): WeeklyObjectivePolicy[] | undefined {
@@ -276,5 +331,6 @@ export function weeklyObjectivesFor(strategyId: string, policyVersion?: string):
   if (strategyId === UPPER_LOWER_STRATEGY_ID) return v5Tables ? V5_UPPER_LOWER_WEEKLY_OBJECTIVES : UPPER_LOWER_WEEKLY_OBJECTIVES[2];
   const match = /^balanced-v1:([2-6])$/.exec(strategyId);
   if (!match) return undefined;
+  if (usesV6WeeklyPolicy(policyVersion)) return V6_BALANCED_WEEKLY_OBJECTIVES[Number(match[1])];
   return (v5Tables ? V5_BALANCED_WEEKLY_OBJECTIVES : BALANCED_WEEKLY_OBJECTIVES)[Number(match[1])];
 }

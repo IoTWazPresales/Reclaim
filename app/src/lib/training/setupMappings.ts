@@ -43,8 +43,16 @@ export function normalizeEquipmentId(setupEquipmentId: string): string | null {
     return synonymMap[setupEquipmentId];
   }
 
-  // Tokens referenced by the exercise catalog (subset users can toggle in setup)
+  // Tokens referenced by the exercise catalog that setup can offer
   const validIds = [
+    'leg_curl_machine',
+    'leg_extension_machine',
+    'machine',
+    'ghr_machine',
+    'ab_wheel',
+    'weight_belt',
+    'assistance_band',
+    'box',
     'barbell',
     'bench',
     'decline_bench',
