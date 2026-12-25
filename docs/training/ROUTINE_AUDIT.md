@@ -59,6 +59,16 @@ These apply to the next unstarted session of **every** programme, including save
 
 **Missed sessions** (`missedSessions.ts`). Offer only, current week only. First choice: a free day on which no session next to it trains the same muscle hard (4 or more sets), or doing it today and moving today's session to such a day. Alternative: its main lifts added to later sessions, at most two per session, 10 sets per muscle and 28 sets in total. A move updates `training_program_days.date` only; `week_index` and `day_index` still identify the saved plan. Added lifts are kept on the phone and join the proposal before it is frozen. A lift added with fewer sets repeats next time instead of progressing. Calendar events created during setup are not moved.
 
+## Weights from recent work N-0086 (2026-12-25)
+
+Engineering rule, all programmes, next unstarted session only. An exercise that was loaded before never asks for a weight again, except when every session behind it is unusable. When a session used a different weight on every set, or the repetition range changed, the next weight comes from the best RIR-aware estimate over the last three sessions in unbroken recent use. It is never above the heaviest weight lifted in them. A hack squat first day at 30, 50 and 70 kg gives 67.5 kg, not a new question. `hasOwnLoadHistory` (progression.ts) decides this for the planner and the preview.
+
+A set with a time after the workout's end (`completion_outside_session`) stays a barrier to progression, but no longer makes the weekly validator call the whole week invalid.
+
+## Short version of a session N-0088 (2026-12-25)
+
+Product rule, no trial is claimed. The preview offers a short version: the three most important exercises (main lifts first), two sets each, same weights and repetitions, about 20 minutes. It is only an offer. The full session is the default, and one tap returns to it. Runs and sessions that are already this small have no short version. The choice is stored as `decision_trace.shortSession`. The two sets are the frozen plan of that session, so completing them counts for progression as any other completed session does. Exercises left out keep their last weight.
+
 ## Weekly policy v5 (2026-11-05)
 
 Operator-requested policy for **new builds only** (`weekly-20261105-v5`, node N-0073). Saved `weekly-20261104-v4`, `weekly-20261030-v3` and `weekly-20261014-v2` programmes rebuild unchanged (frozen-version replay tests with the operator profile fixture, 2-5 days and 2-day Upper/Lower), and started or guided sessions keep their frozen sets. Load arithmetic (`progression.ts` formulas, equipment steps) is unchanged. Every v5 number and candidate list lives in one place: the v5 section of `app/src/lib/training/weeklyProgrammePolicy.ts`, each with a pointer to the entry below. Running mode, hybrid run placement (D-P2-03) and the legacy-intents path are not changed.

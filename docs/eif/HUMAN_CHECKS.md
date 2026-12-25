@@ -1,5 +1,20 @@
 # Human checks — PRG-20260917T222550
 
+## N-0084 to N-0088, version 1.0.7 - UNABLE_TO_VERIFY on a phone (2026-12-25)
+
+Built without a device: source, tests and rendered screens only. Check on the phone after installing:
+
+1. About shows 1.0.7. The open workouts of 21 and 22 December close by themselves.
+2. Training setup, "Full gym", untick what the gym lacks, dumbbell step 2 kg, save. The week list shows five days.
+3. Flight mode on: start a guided workout. It opens at once, Done starts the rest, sets stay after closing the app. Flight mode off: the workout reaches the server.
+4. Phone locked: the watch buzzes when the rest ends.
+5. Preview: "Do the short version", then "Do the full session" returns to the full list. Start the short one once and finish it.
+6. After Finish: personal bests and "Share workout" open the share sheet with a picture.
+7. Progress: muscle map, one line per lift, bests. History: tapping a workout opens it.
+8. Settings, export my data: JSON and CSV both open the share sheet.
+9. New account: choose Training, setup opens straight after the last screen. Close the app halfway once and reopen it.
+10. Health Connect: steps appear for the last days after opening Home (they stopped on 15 April).
+
 
 ## N-0070 prescription progression correction ? 2026-11-03
 

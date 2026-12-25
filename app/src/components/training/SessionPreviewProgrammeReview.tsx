@@ -83,6 +83,7 @@ export function PreviewProgrammeReview({ plan, location, issues, developerDetail
   const theme = useTheme();
   // Per-exercise rows: the card already says a weight is needed and the
   // session block lists every such exercise, so confirmations are not repeated.
+  if (issues && !developerDetails) return null;
   if (issues) return <>{dedupePreviewIssues(issues.filter(issue => issue.code !== LOAD_CONFIRMATION)).map((issue, index) => <Issue key={index} issue={issue} developerDetails={developerDetails} />)}</>;
   if (!plan) return null;
   const validation = plan.weeklyValidation;
@@ -94,6 +95,15 @@ export function PreviewProgrammeReview({ plan, location, issues, developerDetail
   // Unmatched selected-day issues stay visible once, never attached by guesswork.
   const daily = dedupePreviewIssues(selectedDay.filter(issue => issue.code !== LOAD_CONFIRMATION &&
     (!issue.exerciseId || !previewExerciseIssues(plan, location, issue.exerciseId).includes(issue))));
+  // Validator codes and warnings are for development builds. A user gets what they can act on.
+  if (!developerDetails) {
+    const broken = validation?.status === 'invalid';
+    if (!broken && !confirmations.length) return null;
+    return <View style={{ marginBottom: 16 }}>
+      {broken ? <Text variant="bodySmall" style={{ color: theme.colors.error }}>Something in this week's plan does not add up. Open training setup and save your plan again.</Text> : null}
+      <LoadConfirmationBlock plan={plan} issues={confirmations} developerDetails={false} />
+    </View>;
+  }
   const message = !validation ? 'Programme diagnostics unavailable. This preview has no recorded weekly validation.'
     : validation.status === 'valid' ? 'Programme week validated.'
     : validation.status === 'invalid' ? 'Programme week invalid. Review programme errors before starting.'

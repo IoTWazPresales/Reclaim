@@ -18,7 +18,6 @@ const TAB_SCREENS = [
   'screens/NotificationsScreen.tsx',
   'screens/DataPrivacyScreen.tsx',
   'screens/AboutScreen.tsx',
-  'screens/training/TrainingAnalyticsScreen.tsx',
   'screens/SignalGraphScreen.tsx',
   'screens/EvidenceNotesScreen.tsx',
 ];

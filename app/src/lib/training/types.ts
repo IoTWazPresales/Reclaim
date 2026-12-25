@@ -216,6 +216,8 @@ export interface SessionPlan {
   estimatedDurationMinutes: number;
   createdAt: string;
   sessionLabel?: string; // Optional: label from program day (e.g., "Upper Strength")
+  /** The user chose the short version of this day (N-0088). */
+  shortSession?: true;
   /**
    * Planner week 1–4 when the program day named one.
    * Recording the week does not scale sets, load, or RIR. No week multiplier

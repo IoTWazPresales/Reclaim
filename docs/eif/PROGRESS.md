@@ -10,6 +10,8 @@ Durable resume file. Next session: start at the first unfinished node below. Do 
 
 ## Resume pointer
 
+- **N-0084 to N-0088, version 1.0.7, 2026-12-25:** built outside the ledger machine on `feat/exercise-animations`; the ledger entries still have to be registered on the PC. N-0084 policy v6 and equipment, N-0085 effort question, large steps and missed sessions, N-0086 weights from recent work, N-0087 whole session on the phone, N-0088 short session with the new Training screens, share card and first start. Migration `20261225160000_complete_training_set_late_retry.sql` is NOT applied; see AWAITING_APPROVAL.md. Next: build, then HUMAN_CHECKS.md.
+
 - **N-0081 startup, N-0082 build 1.0.6, N-0083 data repair, 2026-12-24:** the app opens from the saved sign-in without the network and signs out only on an invalid refresh token; About and `app_launched` show version and commit; five left-open sessions repaired live, 21 and 22 Dec left open for the new build to close. [Evidence](../training/recovery/evidence/training-fixes-20261224.md). Next: preview build and the phone checks in HUMAN_CHECKS.
 
 - **N-0080 guided speed, 2026-12-24:** one RPC per set (applied live), rest starts before the save, 21 requests per set down to 3, no polling, offline queue cannot lose a set queued during a sync. [Evidence](../training/recovery/evidence/training-fixes-20261224.md). Next: N-0081 startup.

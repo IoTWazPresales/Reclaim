@@ -2,13 +2,9 @@ import React, { useState } from 'react';
 import { View, Alert, ScrollView, TouchableOpacity } from 'react-native';
 import { Button, TextInput, useTheme, Card, Text, Chip } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { OnboardingStackParamList } from '@/routing/OnboardingNavigator';
 import { upsertMed } from '@/lib/api';
-import { useSyncOnboardingRoute } from '@/hooks/useSyncOnboardingRoute';
+import { useOnboardingStep } from '@/hooks/useOnboardingStep';
 
-type Nav = NativeStackNavigationProp<OnboardingStackParamList, 'Meds'>;
 
 type MedKind = 'scheduled' | 'prn';
 
@@ -22,8 +18,7 @@ type MedEntry = {
 
 export default function MedsStepScreen() {
   const theme = useTheme();
-  const navigation = useNavigation<Nav>();
-  useSyncOnboardingRoute('Meds');
+  const { goNext, goBack } = useOnboardingStep('Meds');
   const [meds, setMeds] = useState<MedEntry[]>([
     { id: '1', name: '', dose: '', time: '', kind: 'scheduled' },
   ]);
@@ -68,7 +63,7 @@ export default function MedsStepScreen() {
         }),
       );
       Alert.alert('Added', `${validMeds.length} medication${validMeds.length === 1 ? '' : 's'} saved.`);
-      navigation.replace('Sleep');
+      goNext();
     } catch (error: any) {
       Alert.alert('Error', error?.message ?? 'Failed to save medications');
     } finally {
@@ -79,7 +74,7 @@ export default function MedsStepScreen() {
   return (
     <View style={{ flex: 1, padding: 24, backgroundColor: theme.colors.background }}>
       <TouchableOpacity
-        onPress={() => navigation.goBack()}
+        onPress={goBack}
         style={{ marginBottom: 16, alignSelf: 'flex-start' }}
         accessibilityLabel="Go back"
       >
@@ -185,7 +180,7 @@ export default function MedsStepScreen() {
         <Button mode="contained" onPress={save} loading={saving} disabled={saving} style={{ marginBottom: 12 }}>
           Save and continue
         </Button>
-        <Button mode="text" onPress={() => navigation.replace('Sleep')} disabled={saving}>
+        <Button mode="text" onPress={goNext} disabled={saving}>
           Do later
         </Button>
       </View>

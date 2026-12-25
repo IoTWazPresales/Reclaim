@@ -114,13 +114,6 @@ export default function FourWeekPreview({ programDays }: FourWeekPreviewProps) {
 
         const isExpanded = expandedWeeks.has(wk.index);
 
-        // Collect all intents from week's days for focus labels
-        const allWeekIntents = weekDays.reduce((acc, day) => {
-          const intents = Array.isArray((day as any).intents) ? ((day as any).intents as MovementIntent[]) : [];
-          return [...acc, ...intents];
-        }, [] as MovementIntent[]);
-        const focusLabels = getPrimaryIntentLabels(Array.from(new Set(allWeekIntents)), 3);
-
         return (
           <Card key={wk.index} mode="outlined" style={{ borderRadius: appTheme.borderRadius.lg }}>
             <Card.Content style={{ padding: appTheme.spacing.md }}>
@@ -144,8 +137,7 @@ export default function FourWeekPreview({ programDays }: FourWeekPreviewProps) {
                     Week {wk.index}
                   </Text>
                   <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: appTheme.spacing.xs }} numberOfLines={2}>
-                    {weekDays.length} session{weekDays.length !== 1 ? 's' : ''}
-                    {focusLabels.length > 0 ? ` • focus: ${focusLabels.join(' / ')}` : ''}
+                    {`${weekDays.length} ${weekDays.length === 1 ? 'workout' : 'workouts'}, ${wk.start.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} to ${wk.end.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`}
                   </Text>
                 </View>
                 <IconButton

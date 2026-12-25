@@ -37,4 +37,8 @@ describe('strength trends', () => {
     expect(trend.best.weight).toBe(110);
     expect(trend.change).toBe(5.8);
   });
+  it('leaves a try-out far below real work out of the line', () => {
+    const [trend] = liftTrends([lift('try', BENCH, 1, [[12.5, 5]]), lift('a', BENCH, 3, [[100, 5]]), lift('b', BENCH, 8, [[105, 5]])], getExerciseById);
+    expect(trend.points.map((point) => point.sessionId)).toEqual(['a', 'b']);
+  });
 });

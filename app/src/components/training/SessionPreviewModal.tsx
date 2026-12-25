@@ -2,14 +2,13 @@
 import React, { useMemo, useState } from 'react';
 import { View, ScrollView, useWindowDimensions, Platform, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Modal, Portal, Card, Text, Button, useTheme, Divider, IconButton } from 'react-native-paper';
+import { Modal, Portal, Card, Text, Button, useTheme, Divider } from 'react-native-paper';
 import { useAppTheme } from '@/theme';
 import { reclaimPrimaryCapsuleButton, reclaimTertiaryOutlineCapsuleButton } from '@/theme/reclaimVisualLanguage';
 import { FeatureCardHeader } from '@/components/ui/FeatureCardHeader';
 import { getExerciseById } from '@/lib/training/engine';
-import type { SessionPlan, MovementIntent, Exercise } from '@/lib/training/types';
+import type { SessionPlan, Exercise } from '@/lib/training/types';
 import { formatExercisePreviewLine, formatRepTarget } from '@/lib/training/loadDisplayFormat';
-import { getPrimaryIntentLabels } from '@/utils/trainingIntentLabels';
 import { formatEstimatedDuration } from './uiFormat';
 import ExerciseDetailsModal from './ExerciseDetailsModal';
 import { PreviewProgrammeReview, previewExerciseIssues, type PreviewDiagnosticLocation } from './SessionPreviewProgrammeReview';
@@ -29,8 +28,6 @@ interface SessionPreviewModalProps {
   onSessionModeChange: (mode: 'normal' | 'guided') => void;
   onConfirm: () => void;
   onCancel: () => void;
-  /** e.g. "Chest 12 · Shoulders 10 · Arms 8" */
-  weeklySetsLine?: string | null;
   diagnosticLocation?: PreviewDiagnosticLocation;
   /** N-0075 A3: Start is disabled from the first tap until the start settles. */
   startDisabled?: boolean;
@@ -39,6 +36,8 @@ interface SessionPreviewModalProps {
   preflightRunning?: boolean;
   onPreflightFix?: (fix: GuidedPreflightFix) => void;
   onSnoozeExactAlarm?: () => void;
+  /** Shorter version of the same session. Null when there is none to offer. Never chosen automatically. */
+  shortVersion?: { active: boolean; minutes: number; onToggle: () => void } | null;
   /** Explicit fallback when guided has a block. Never chosen automatically. */
   onStartInNormal?: () => void;
 }
@@ -119,7 +118,6 @@ export default function SessionPreviewModal({
   onSessionModeChange,
   onConfirm,
   onCancel,
-  weeklySetsLine,
   diagnosticLocation,
   startDisabled = false,
   guidedPreflight = null,
@@ -127,6 +125,7 @@ export default function SessionPreviewModal({
   onPreflightFix,
   onSnoozeExactAlarm,
   onStartInNormal,
+  shortVersion = null,
 }: SessionPreviewModalProps) {
   const theme = useTheme();
   const appTheme = useAppTheme();
@@ -150,14 +149,6 @@ export default function SessionPreviewModal({
       .map((ex) => getExerciseById(ex.exerciseId)?.name)
       .filter(Boolean) as string[];
   }, [plan?.exercises]);
-
-  const formatGoals = useMemo(() => {
-    if (!plan?.goals) return '';
-    return Object.entries(plan.goals)
-      .filter(([, weight]) => weight && weight > 0)
-      .map(([goal, weight]) => `${goal.replace('_', ' ')}: ${Math.round(weight * 100)}%`)
-      .join(', ');
-  }, [plan?.goals]);
 
   const guidedBlocked = sessionMode === 'guided' && hasBlockingCheck(guidedPreflight);
 
@@ -186,22 +177,19 @@ export default function SessionPreviewModal({
         <View style={{ height: sheetMaxH, flexDirection: 'column' }}>
           {/* Pinned header */}
           <View style={{ paddingHorizontal: appTheme.spacing.lg, paddingTop: appTheme.spacing.lg, paddingBottom: appTheme.spacing.sm }}>
-            <FeatureCardHeader icon="dumbbell" title="Session Preview" />
-            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, marginTop: appTheme.spacing.sm }}>
-              Review your workout plan before starting
-            </Text>
+            <FeatureCardHeader icon="dumbbell" title={plan.sessionLabel ?? 'Workout'} />
             <Card
               mode="elevated"
               style={{ marginTop: appTheme.spacing.md, borderRadius: appTheme.borderRadius.lg, backgroundColor: theme.colors.elevation.level1 }}
             >
               <Card.Content>
                 <Text variant="titleSmall" style={{ fontWeight: '700', color: theme.colors.onSurface }}>
-                  Session mode
+                  How do you want to train?
                 </Text>
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 4 }}>
                   {sessionMode === 'normal'
-                    ? 'You drive; in-app rest timers.'
-                    : 'Lock screen notifications walk you set-by-set (watch mirrors them when paired).'}
+                    ? 'You tap through it yourself. Rest timers run in the app.'
+                    : 'Your lock screen and watch take you through it, set by set.'}
                 </Text>
                 <View style={{ flexDirection: 'row', gap: appTheme.spacing.sm, marginTop: appTheme.spacing.md }}>
                   <Button
@@ -210,7 +198,7 @@ export default function SessionPreviewModal({
                     buttonColor={sessionMode === 'normal' ? theme.colors.primary : undefined}
                     textColor={sessionMode === 'normal' ? theme.colors.onPrimary : undefined}
                     style={[{ flex: 1, minWidth: 0 }, sessionMode === 'normal' ? primaryCapsule.style : tertiaryCapsule.style]}
-                    contentStyle={sessionMode === 'normal' ? primaryCapsule.contentStyle : tertiaryCapsule.contentStyle}
+                    contentStyle={primaryCapsule.contentStyle}
                     labelStyle={
                       sessionMode === 'normal'
                         ? [primaryCapsule.labelStyle, { color: theme.colors.onPrimary }]
@@ -225,7 +213,7 @@ export default function SessionPreviewModal({
                     buttonColor={sessionMode === 'guided' ? theme.colors.primary : undefined}
                     textColor={sessionMode === 'guided' ? theme.colors.onPrimary : undefined}
                     style={[{ flex: 1, minWidth: 0 }, sessionMode === 'guided' ? primaryCapsule.style : tertiaryCapsule.style]}
-                    contentStyle={sessionMode === 'guided' ? primaryCapsule.contentStyle : tertiaryCapsule.contentStyle}
+                    contentStyle={primaryCapsule.contentStyle}
                     labelStyle={
                       sessionMode === 'guided'
                         ? [primaryCapsule.labelStyle, { color: theme.colors.onPrimary }]
@@ -263,58 +251,26 @@ export default function SessionPreviewModal({
               style={{ marginBottom: appTheme.spacing.md, borderRadius: appTheme.borderRadius.lg, backgroundColor: theme.colors.elevation.level1 }}
             >
               <Card.Content>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: appTheme.spacing.sm }}>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, minWidth: 80, marginRight: appTheme.spacing.sm }}>
-                    Template
-                  </Text>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurface, fontWeight: '600', flex: 1 }}>
-                    {plan.template.replace('_', ' ').toUpperCase()}
-                  </Text>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: appTheme.spacing.sm }}>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, minWidth: 80, marginRight: appTheme.spacing.sm }}>
-                    Exercises
-                  </Text>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurface, fontWeight: '600', flex: 1 }}>
-                    {plan.exercises.length}
-                  </Text>
-                </View>
+                <Text variant="titleMedium" style={{ fontWeight: '700', color: theme.colors.onSurface }}>
+                  {`${plan.exercises.length} exercises, ${plan.exercises.reduce((sum, item) => sum + item.plannedSets.length, 0)} sets, ${formatEstimatedDuration(plan.estimatedDurationMinutes)}`}
+                </Text>
                 {topLifts.length > 0 ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: appTheme.spacing.sm }}>
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, minWidth: 80, marginRight: appTheme.spacing.sm }}>
-                      Top lifts
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: appTheme.spacing.xs }}>
+                    {`Main lifts: ${topLifts.join(', ')}`}
+                  </Text>
+                ) : null}
+                {shortVersion ? (
+                  <View style={{ marginTop: appTheme.spacing.sm }}>
+                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      {shortVersion.active
+                        ? 'Short version: the main lifts at your normal weights, two sets each. Your progress carries on next time.'
+                        : 'Low on time or energy today? A short version still counts.'}
                     </Text>
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurface, fontWeight: '600', flex: 1 }} numberOfLines={2}>
-                      {topLifts.join(', ')}
-                    </Text>
+                    <Button mode="text" compact onPress={shortVersion.onToggle} style={{ alignSelf: 'flex-start' }}>
+                      {shortVersion.active ? 'Do the full session' : `Do the short version, about ${shortVersion.minutes} min`}
+                    </Button>
                   </View>
                 ) : null}
-                <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: appTheme.spacing.sm }}>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, minWidth: 80, marginRight: appTheme.spacing.sm }}>
-                    Duration
-                  </Text>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurface, fontWeight: '600', flex: 1 }}>
-                    {formatEstimatedDuration(plan.estimatedDurationMinutes)}
-                  </Text>
-                </View>
-                {weeklySetsLine ? (
-                  <View style={{ marginBottom: appTheme.spacing.sm }}>
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 4 }}>
-                      Weekly sets
-                    </Text>
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurface, fontWeight: '600' }}>
-                      {weeklySetsLine}
-                    </Text>
-                  </View>
-                ) : null}
-                <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, minWidth: 80, marginRight: appTheme.spacing.sm }}>
-                    Goals
-                  </Text>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurface, fontWeight: '600', flex: 1 }} numberOfLines={3}>
-                    {formatGoals}
-                  </Text>
-                </View>
               </Card.Content>
             </Card>
 
@@ -341,7 +297,7 @@ export default function SessionPreviewModal({
                         </Text>
                         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: appTheme.spacing.xs }}>
                           {needsWeight
-                            ? `${ex.plannedSets.length} sets · ${ex.plannedSets[0] ? formatRepTarget(exercise, ex.plannedSets[0].targetReps) : '— reps'} · weight confirmation required`
+                            ? `${ex.plannedSets.length} sets · ${ex.plannedSets[0] ? formatRepTarget(exercise, ex.plannedSets[0].targetReps) : '— reps'} · set your starting weight`
                             : formatExercisePreviewLine(ex, exercise)}
                         </Text>
                         {ex.decisionTrace?.loadFollows ? (
@@ -349,13 +305,6 @@ export default function SessionPreviewModal({
                             {ex.decisionTrace.loadFollows}
                           </Text>
                         ) : null}
-                        <Text variant="bodySmall" style={{ color: theme.colors.primary, marginTop: appTheme.spacing.xs }}>
-                          {ex.priority}
-                          {ex.intents?.length
-                            ? ` • ${getPrimaryIntentLabels(ex.intents as MovementIntent[], 2).join(', ')}`
-                            : ''}
-                          {exercise.id === 'pallof_press' ? ' · anti-rotation core' : ''}
-                        </Text>
                         <PreviewProgrammeReview issues={issues} />
                       </View>
                       <Pressable
@@ -425,8 +374,8 @@ export default function SessionPreviewModal({
               <Button
                 mode="outlined"
                 onPress={onCancel}
-                style={[{ flex: stackActions ? 0 : 1, minWidth: 0, alignSelf: stackActions ? 'stretch' : undefined }, tertiaryCapsule.style]}
-                contentStyle={[tertiaryCapsule.contentStyle, { paddingHorizontal: 12 }]}
+                style={[{ flex: stackActions ? undefined : 1, minWidth: 0, alignSelf: stackActions ? 'stretch' : undefined }, tertiaryCapsule.style]}
+                contentStyle={[primaryCapsule.contentStyle, { paddingHorizontal: 12 }]}
                 labelStyle={tertiaryCapsule.labelStyle}
               >
                 Cancel
@@ -437,7 +386,7 @@ export default function SessionPreviewModal({
                 disabled={startDisabled || guidedBlocked}
                 buttonColor={theme.colors.primary}
                 textColor={theme.colors.onPrimary}
-                style={[{ flex: stackActions ? 0 : 1, minWidth: 0, alignSelf: stackActions ? 'stretch' : undefined }, primaryCapsule.style]}
+                style={[{ flex: stackActions ? undefined : 1, minWidth: 0, alignSelf: stackActions ? 'stretch' : undefined }, primaryCapsule.style]}
                 contentStyle={[primaryCapsule.contentStyle, { paddingHorizontal: 12 }]}
                 labelStyle={[primaryCapsule.labelStyle, { color: theme.colors.onPrimary }]}
               >

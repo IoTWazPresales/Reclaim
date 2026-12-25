@@ -12,7 +12,7 @@ vi.mock('@/lib/supabase', () => ({ supabase: {
   auth: { getUser: m.user, getSession: m.session, signOut: m.signOut }, functions: { invoke: m.invoke }, from: m.from,
 }, clearDeletedAccountSession: m.forget, flushAuthStorageMutations: m.flush }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getAllKeys: m.keys, multiRemove: m.remove } }));
-vi.mock('expo-file-system', () => ({}));
+vi.mock('expo-file-system/legacy', () => ({}));
 vi.mock('expo-print', () => ({}));
 vi.mock('expo-sharing', () => ({}));
 vi.mock('@/lib/localData/localDataPrivacy', () => ({ clearAllLocalDataForUser: m.local, exportLocalDataSectionForUser: vi.fn() }));

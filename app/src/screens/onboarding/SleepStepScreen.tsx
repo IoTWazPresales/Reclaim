@@ -2,10 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Alert, TouchableOpacity, Platform } from 'react-native';
 import { Button, useTheme } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
-import type { OnboardingStackParamList } from '@/routing/OnboardingNavigator';
 import { HealthIntegrationList } from '@/components/HealthIntegrationList';
 import { useHealthIntegrationsList } from '@/hooks/useHealthIntegrationsList';
 import { reconcileStoredIntegrationStatuses } from '@/lib/health/integrations';
@@ -16,10 +13,8 @@ import {
 } from '@/lib/health/integrationStore';
 import { requestHealthSync, type HealthSyncResult } from '@/sync/SyncCoordinator';
 import { logger } from '@/lib/logger';
-import { useSyncOnboardingRoute } from '@/hooks/useSyncOnboardingRoute';
+import { useOnboardingStep } from '@/hooks/useOnboardingStep';
 import { useScientificInsights } from '@/providers/InsightsProvider';
-
-type Nav = NativeStackNavigationProp<OnboardingStackParamList, 'Sleep'>;
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -35,8 +30,7 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: str
 
 export default function SleepStepScreen() {
   const theme = useTheme();
-  const navigation = useNavigation<Nav>();
-  useSyncOnboardingRoute('Sleep');
+  const { goNext, goBack } = useOnboardingStep('Sleep');
   const qc = useQueryClient();
   const { refresh: refreshInsights } = useScientificInsights();
   const [preferredIntegrationId, setPreferredIntegrationId] = useState<IntegrationId | null>(null);
@@ -203,12 +197,10 @@ export default function SleepStepScreen() {
     [disconnectIntegration, refreshIntegrations, visibleIntegrations],
   );
 
-  const goNext = () => navigation.replace('Finish');
-
   return (
     <View style={{ flex: 1, padding: 24, backgroundColor: theme.colors.background }}>
       <TouchableOpacity
-        onPress={() => navigation.goBack()}
+        onPress={goBack}
         style={{ marginBottom: 16, alignSelf: 'flex-start' }}
         accessibilityLabel="Go back"
       >

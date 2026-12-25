@@ -114,6 +114,7 @@ import {
 } from '@/theme/reclaimScreenLayout';
 import RestTimer from './RestTimer';
 import EffortCheck from './EffortCheck';
+import WorkoutHighlights from './WorkoutHighlights';
 import { deleteSessionEverywhere, deliverSessionStart } from '@/lib/training/sessionStart';
 import { effortCheckTarget, type EffortTarget } from '@/lib/training/effortCheck';
 import { useRestCountdown } from './useRestCountdown';
@@ -2064,6 +2065,15 @@ function TrainingSessionView({
                   {itemsWithOverrides.length > 0 ? ` of ${itemsWithOverrides.length}` : ''}
                 </Text>
               </View>
+              {sessionData.session.started_at ? (
+                <WorkoutHighlights
+                  sessionId={sessionId}
+                  label={(sessionData.session as { session_type_label?: string | null }).session_type_label ?? 'Workout'}
+                  startedAt={sessionData.session.started_at}
+                  minutes={Math.round(elapsedSeconds / 60)}
+                  items={itemsWithOverrides}
+                />
+              ) : null}
             </Card.Content>
           </Card>
         )}

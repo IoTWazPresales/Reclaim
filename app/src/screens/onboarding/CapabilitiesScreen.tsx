@@ -2,10 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { View, ScrollView, TouchableOpacity, Pressable } from 'react-native';
 import { Button, useTheme, Card, Chip, TextInput, Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { OnboardingStackParamList } from '@/routing/OnboardingNavigator';
-import { useSyncOnboardingRoute } from '@/hooks/useSyncOnboardingRoute';
+import { useOnboardingStep } from '@/hooks/useOnboardingStep';
 import { SleepHero } from '@/components/dashboard/SleepHero';
 import { TrainingWeekRailVisual, type TrainingRailCell } from '@/components/dashboard/HomeDashboardTile';
 import { BreathOrb } from '@/components/mindfulness/BreathOrb';
@@ -24,7 +21,6 @@ import Animated, {
   ReduceMotion,
 } from 'react-native-reanimated';
 
-type Nav = NativeStackNavigationProp<OnboardingStackParamList, 'Capabilities'>;
 
 // ─── slides ──────────────────────────────────────────────────────────────────
 const slides = [
@@ -107,8 +103,7 @@ function PreviewDemoLabel() {
 export default function CapabilitiesScreen() {
   const theme = useTheme();
   const appTheme = useAppTheme();
-  const navigation = useNavigation<Nav>();
-  useSyncOnboardingRoute('Capabilities');
+  const { goNext: leave, goBack } = useOnboardingStep('Capabilities');
   const [index, setIndex] = useState(0);
   const prevIndex = useRef(0);
   const [previewRating, setPreviewRating] = useState(7);
@@ -126,7 +121,7 @@ export default function CapabilitiesScreen() {
 
   function goNext() {
     if (isLast) {
-      navigation.replace('MoodCheckin');
+      leave();
     } else {
       prevIndex.current = index;
       setIndex(i => i + 1);
@@ -149,7 +144,7 @@ export default function CapabilitiesScreen() {
       }}
     >
       <TouchableOpacity
-        onPress={() => navigation.goBack()}
+        onPress={goBack}
         style={{ marginBottom: 16, alignSelf: 'flex-start' }}
         accessibilityLabel="Go back"
       >
@@ -429,7 +424,7 @@ export default function CapabilitiesScreen() {
         </Button>
         <Button
           mode="text"
-          onPress={() => navigation.replace('MoodCheckin')}
+          onPress={leave}
           accessibilityLabel="Skip capability walkthrough"
         >
           Skip

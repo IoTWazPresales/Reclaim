@@ -2,9 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Button, useTheme, Card, Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { OnboardingStackParamList } from '@/routing/OnboardingNavigator';
+import type { OnboardingFocus } from '@/lib/onboardingFocus';
 import { completeOnboarding } from './completeOnboarding';
 import { InsightCard } from '@/components/InsightCard';
 import { useScientificInsights } from '@/providers/InsightsProvider';
@@ -12,7 +10,7 @@ import { logTelemetry } from '@/lib/telemetry';
 import { markInsightSeen, filterUnseenInsights } from '@/lib/insights/seenStore';
 import { logger } from '@/lib/logger';
 import { useAuth } from '@/providers/AuthProvider';
-import { useSyncOnboardingRoute } from '@/hooks/useSyncOnboardingRoute';
+import { useOnboardingStep } from '@/hooks/useOnboardingStep';
 import { hasOnboardingMoodSavedHint } from '@/lib/onboardingProgress';
 import Animated, {
   FadeInUp,
@@ -20,25 +18,41 @@ import Animated, {
   ReduceMotion,
 } from 'react-native-reanimated';
 
-type Nav = NativeStackNavigationProp<OnboardingStackParamList, 'Finish'>;
-
 interface FinishScreenProps {
   onFinish: () => void;
 }
+
+const FINISH_COPY: Record<OnboardingFocus, { title: string; body: string; next: string; button: string }> = {
+  training: {
+    title: "Let's build your plan.",
+    body: 'A few questions about your goal, your days and your equipment. You get four weeks of workouts, each guided set by set.',
+    next: 'You can change your answers any time.',
+    button: 'Set up my training',
+  },
+  sleep: { title: "You're set for sleep.", body: 'Your nights show up as they come in from your watch or phone.', next: 'Next you land on Sleep. Everything else is in the menu.', button: 'Open Sleep' },
+  mood: { title: 'Nice start.', body: 'A check-in takes a few seconds. No streaks, no pressure.', next: 'Next you land on Mood. Everything else is in the menu.', button: 'Open Mood' },
+  meds: { title: "You're set for medication.", body: 'Mark each dose when you take it, and Reclaim keeps the record.', next: 'Next you land on Meds. Everything else is in the menu.', button: 'Open Meds' },
+  all: {
+    title: 'Welcome to Reclaim.',
+    body: 'Log your mood each day and Reclaim starts to show what goes with your good days. No streaks, no pressure.',
+    next: 'Next you land on Home. The menu has Sleep, Mood, Meds and Training.',
+    button: 'Go to app',
+  },
+};
 
 const enter = (delay: number) =>
   FadeInUp.delay(delay).duration(500).springify().damping(22).reduceMotion(ReduceMotion.System);
 
 export default function FinishScreen({ onFinish }: FinishScreenProps) {
   const theme         = useTheme();
-  const navigation    = useNavigation<Nav>();
   const insightsCtx   = useScientificInsights();
   const rankedInsights  = insightsCtx.insights;
   const insightStatus   = insightsCtx.status;
   const insightError    = insightsCtx.error;
   const refreshInsights = insightsCtx.refresh;
   const { session }   = useAuth();
-  useSyncOnboardingRoute('Finish');
+  const { focus, goBack } = useOnboardingStep('Finish');
+  const copy = FINISH_COPY[focus];
 
   const [unseenInsights, setUnseenInsights] = useState<typeof rankedInsights>(rankedInsights);
   const [moodSavedDuringOnboarding, setMoodSavedDuringOnboarding] = useState(false);
@@ -69,7 +83,8 @@ export default function FinishScreen({ onFinish }: FinishScreenProps) {
 
   const lastLoggedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!insight) return;
+    // Only the full tour shows an insight here; an unseen one must not be marked as seen.
+    if (!insight || focus !== 'all') return;
     const currentId = insight.id;
     if (lastLoggedRef.current === currentId) return;
     lastLoggedRef.current = currentId;
@@ -86,12 +101,12 @@ export default function FinishScreen({ onFinish }: FinishScreenProps) {
       },
     }).catch((e) => { if (__DEV__) logger.debug('[FinishScreen]', e); });
     markInsightSeen({ userId, screen: 'finish', insightId: currentId, ts: nowTs }).catch((e) => { if (__DEV__) logger.debug('[FinishScreen]', e); });
-  }, [insight?.id, insight?.sourceTag, session?.user?.id]);
+  }, [insight?.id, insight?.sourceTag, session?.user?.id, focus]);
 
   return (
     <View style={{ flex: 1, padding: 24, backgroundColor: theme.colors.background }}>
       <TouchableOpacity
-        onPress={() => navigation.goBack()}
+        onPress={goBack}
         style={{ marginBottom: 16, alignSelf: 'flex-start' }}
         accessibilityLabel="Go back"
       >
@@ -142,7 +157,7 @@ export default function FinishScreen({ onFinish }: FinishScreenProps) {
               lineHeight: 34,
             }}
           >
-            Welcome to Reclaim.
+            {copy.title}
           </Text>
           <Text
             style={{
@@ -153,7 +168,7 @@ export default function FinishScreen({ onFinish }: FinishScreenProps) {
               fontSize: 15,
             }}
           >
-            Log mood daily to unlock personalised insights.{'\n'}No streaks, no pressure.
+            {copy.body}
             {moodSavedDuringOnboarding ? (
               <>
                 {'\n'}
@@ -166,7 +181,7 @@ export default function FinishScreen({ onFinish }: FinishScreenProps) {
         </Animated.View>
 
         <Animated.View entering={enter(260)}>
-          {insightStatus === 'error' ? (
+          {focus !== 'all' ? null : insightStatus === 'error' ? (
             <Card mode="outlined" style={{ marginBottom: 16, backgroundColor: theme.colors.surface }}>
               <Card.Content>
                 <Text style={{ color: theme.colors.error, marginBottom: 12, lineHeight: 20 }}>
@@ -229,23 +244,22 @@ export default function FinishScreen({ onFinish }: FinishScreenProps) {
             fontSize: 14,
           }}
         >
-          Next you&apos;ll land on <Text style={{ fontWeight: '600', color: theme.colors.onSurface }}>Home</Text>. Your
-          daily signal sits at the top; use the menu for Sleep, Mood, Meds, and Training.
+          {copy.next}
         </Text>
         <Button
           mode="contained"
           onPress={async () => {
             try {
-              await completeOnboarding();
+              await completeOnboarding(focus);
             } catch (e: any) {
               // Non-critical: always proceed to the app even if marking fails
-              if (__DEV__) console.warn('[FinishScreen] completeOnboarding error:', e?.message);
+              logger.warn('[FinishScreen] completeOnboarding error:', e?.message);
             }
             onFinish();
           }}
           contentStyle={{ paddingVertical: 4 }}
         >
-          Go to app
+          {copy.button}
         </Button>
       </Animated.View>
     </View>

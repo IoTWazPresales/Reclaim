@@ -1,5 +1,13 @@
 # Awaiting visual approval — PRG-20260917T222550
 
+## N-0085 migration for a skipped set (2026-12-25): waiting for a yes from Warren
+
+`app/supabase/migrations/20261225160000_complete_training_set_late_retry.sql` replaces the function `complete_training_set`. Today a set that arrives late, after the same set was marked as skipped, is lost; with it the real set wins and a deliberate skip stays a skip. No table or row changes. Tested on a local Postgres. The app works without it.
+
+## N-0088 screens, 1.0.7 (2026-12-25): review on the phone
+
+Renders were made from the real components with the operator's history, in dark and light. Approve or reject on the phone: the three Training tabs, the week list, the short version in the preview, the Progress tab, the share card, and the first screen for new users.
+
 ## N-0077 to N-0082 training fixes, 1.0.6 (2026-12-24): UNABLE_TO_VERIFY renders
 
 No renders: no device or running emulator was connected, so `await-approval` was not run. Visible changes to approve or reject on the phone: finish prompt and Reopen card, "Check your rest alerts" card, small "Saved offline" line in place of the offline card, About showing version and commit, no "Checking sign-in..." on the splash. [Phone checks](../training/recovery/evidence/training-fixes-20261224-phone-checks.md).

@@ -23,6 +23,8 @@ export type DrawerParamList = {
   Meds: NavigatorScreenParams<MedsStackParamList> | undefined;
   Training:
     | {
+        /** Opens plan setup, right after a new user chose training. */
+        openSetup?: boolean;
         notification?: {
           /** Incoming from deep link; 'next_set' is normalized to 'set_done' in TrainingScreen */
           action: 'set_done' | 'edit_set' | 'next_set';

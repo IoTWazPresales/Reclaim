@@ -11,7 +11,8 @@ import {
   type TrainingSessionRow,
   type TrainingSessionItemRow,
 } from '@/lib/api';
-import { formatWeight, formatReps, formatWeightReps } from './uiFormat';
+import { formatVolume, formatWeightReps } from './uiFormat';
+import WorkoutHighlights from './WorkoutHighlights';
 import { pluralize } from '@/utils/pluralize';
 
 interface SessionDetailModalProps {
@@ -67,7 +68,6 @@ export default function SessionDetailModal({
   const exercisesCompleted = summary?.exercisesCompleted ?? summary?.exercises_completed ?? 0;
   const totalSets = summary?.totalSets ?? summary?.total_sets ?? 0;
   const totalVolume = summary?.totalVolume ?? summary?.total_volume ?? null;
-  const prs = Array.isArray(summary?.prs) ? summary.prs : [];
   const activeCaloriesKcal = getTrustedSessionCaloriesKcal(summary);
   const avgHeartRateBpm =
     typeof summary?.avgHeartRateBpm === 'number' && Number.isFinite(summary.avgHeartRateBpm)
@@ -98,9 +98,9 @@ export default function SessionDetailModal({
         }}
       >
         <View style={{ padding: appTheme.spacing.lg }}>
-          <FeatureCardHeader icon="dumbbell" title="Session Details" />
+          <FeatureCardHeader icon="dumbbell" title={(session as { session_type_label?: string | null }).session_type_label ?? 'Workout'} />
           <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, marginTop: appTheme.spacing.xs, marginBottom: appTheme.spacing.md }}>
-            {startDate?.toLocaleDateString() || 'Session'}
+            {startDate?.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) ?? ''}
             {startDate?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
               ? ` • ${startDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
               : ''}
@@ -119,12 +119,12 @@ export default function SessionDetailModal({
                 </Text>
                 {typeof totalVolume === 'number' && (
                   <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: appTheme.spacing.xs }}>
-                    Volume: ~{Math.round(totalVolume)}kg
+                    {formatVolume(totalVolume)} lifted
                   </Text>
                 )}
                 {activeCaloriesKcal != null && (
                   <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: appTheme.spacing.xs }}>
-                    Active calories (Health Connect session window): ~{Math.round(activeCaloriesKcal * 10) / 10} kcal
+                    Active calories: about {Math.round(activeCaloriesKcal)} kcal
                   </Text>
                 )}
                 {avgHeartRateBpm != null && (
@@ -140,14 +140,19 @@ export default function SessionDetailModal({
                     Saved to Health Connect
                   </Text>
                 )}
-                {prs.length > 0 && (
-                  <Text variant="bodySmall" style={{ color: theme.colors.primary, marginTop: appTheme.spacing.xs, fontWeight: '700' }}>
-                    🎉 {prs.length} Personal Record{prs.length > 1 ? 's' : ''}!
-                  </Text>
-                )}
               </Card.Content>
             </Card>
           )}
+
+          {session.started_at && session.ended_at ? (
+            <WorkoutHighlights
+              sessionId={session.id}
+              label={(session as { session_type_label?: string | null }).session_type_label ?? 'Workout'}
+              startedAt={session.started_at}
+              minutes={durationMins ?? 0}
+              items={items ?? []}
+            />
+          ) : null}
 
           {/* Exercises */}
           <Text variant="titleSmall" style={{ fontWeight: '700', marginBottom: appTheme.spacing.sm, color: theme.colors.onSurface }}>
@@ -155,7 +160,7 @@ export default function SessionDetailModal({
           </Text>
           <ScrollView style={{ maxHeight: 400 }}>
             {items && items.length > 0 ? (
-              items
+              [...items]
                 .sort((a, b) => a.order_index - b.order_index)
                 .map((item: TrainingSessionItemRow, idx: number) => {
                   const exercise = getExerciseById(item.exercise_id);
@@ -174,14 +179,6 @@ export default function SessionDetailModal({
                         <Text variant="bodyMedium" style={{ fontWeight: '600', color: theme.colors.onSurface, marginBottom: appTheme.spacing.xs }}>
                           {idx + 1}. {exercise.name}
                         </Text>
-                        {(item.planned as any)?.decisionTrace?.progressionReason ? (
-                          <Text
-                            variant="bodySmall"
-                            style={{ color: theme.colors.primary, fontWeight: '600', marginBottom: appTheme.spacing.xs }}
-                          >
-                            {(item.planned as any).decisionTrace.progressionReason}
-                          </Text>
-                        ) : null}
                         {item.skipped ? (
                           <Text variant="bodySmall" style={{ color: theme.colors.error }}>Skipped</Text>
                         ) : performedSets.length > 0 ? (

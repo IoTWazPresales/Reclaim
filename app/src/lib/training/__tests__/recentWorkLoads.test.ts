@@ -4,6 +4,8 @@ import { getExerciseById, suggestPrescription } from '../engine';
 import { configureEquipmentSteps } from '../exerciseLoadingProfile';
 import { completedPerformanceHistory, PERFORMANCE_HISTORY_SOURCE, type PerformanceHistoryItem } from '../performanceHistory';
 import { hasOwnLoadHistory } from '../progression';
+import { programmeWeekProposal } from '../programmeWeekProposal';
+import { operatorPlan } from './fixtures/operatorProfile';
 import { prescribedHistoryItem } from './fixtures/performanceHistory';
 
 const goals = { build_muscle: 0.5, build_strength: 0.5, lose_fat: 0, get_fitter: 0 };
@@ -40,5 +42,16 @@ describe('N-0086 recent work sets the weight', () => {
   });
   it('never loaded: still asks', () => {
     expect(hasOwnLoadHistory(getExerciseById('leg_curls')!, state('hack_squat', [ramp('hack_squat', 8, 0, 9, [7, 12], [30, 50, 70])]))).toBe(false);
+  });
+  it('a set saved after the workout closed does not mark the whole week as broken', () => {
+    const plan = operatorPlan(5);
+    const input = plan.programme!.input;
+    const id = [...programmeWeekProposal(plan, 1, input).values()].flatMap((day) => day.exercises).find((item) => item.priority === 'isolation')!.exerciseId;
+    const late = ramp(id, 21, 25, 12, [10, 15], [25, 25, 25]);
+    late.performed!.sets!.forEach((set) => { set.completedAt = new Date(Date.parse(late.training_sessions!.ended_at!) + 60_000).toISOString(); });
+    const history = state(id, [late]);
+    expect(history.lastSessionPerformance[id].evidence!.reasons).toContain('completion_outside_session');
+    const week = [...programmeWeekProposal(plan, 1, { ...input, ...history, performanceHistory: { ...history.performanceHistory } }).values()];
+    expect(week[0].weeklyValidation!.issues.filter((entry) => entry.severity === 'error')).toEqual([]);
   });
 });

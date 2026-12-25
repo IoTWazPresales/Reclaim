@@ -60,3 +60,8 @@ export function formatWeightReps(weight: number, reps: number, exercise?: Exerci
   }
   return `${formatWeight(weight, exercise)} ${formatReps(reps)}`;
 }
+
+/** Total lifted, with thin groups: "7 255 kg". */
+export function formatVolume(kg: number): string {
+  return `${String(Math.round(kg)).replace(/\B(?=(\d{3})+$)/g, ' ')} kg`;
+}

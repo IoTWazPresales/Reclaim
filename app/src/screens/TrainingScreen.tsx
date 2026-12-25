@@ -1,9 +1,9 @@
-import { programDayInput, weeklyProgrammeSummary } from '@/lib/training/programmeProjection';
+import { programDayInput, type weeklyProgrammeSummary } from '@/lib/training/programmeProjection';
 import { programmeWeekProposal } from '@/lib/training/programmeWeekProposal';
 // Training Screen - Main entry point for training module
 import React, { useState, useCallback, useMemo, useEffect, useRef, useSyncExternalStore } from 'react';
 import { View, ScrollView, Alert, AppState } from 'react-native';
-import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, type NavigationProp, type RouteProp } from '@react-navigation/native';
 import {
   Button,
   Card,
@@ -11,7 +11,6 @@ import {
   useTheme,
   ActivityIndicator,
   IconButton,
-  Chip,
 } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { InformationalCard, ActionCard } from '@/components/ui';
@@ -51,15 +50,13 @@ import {
   getActiveProgramInstance,
   getProgramDays,
   moveProgramDay,
-  updateTrainingSession,
-  deleteTrainingSession,
 } from '@/lib/api';
 import { openSession } from '@/lib/training/guidedSessionRead';
 import { replayTrainingOfflineQueueAndRefreshUI } from '@/lib/training/offlineSync';
 import { getQueueSize } from '@/lib/training/offlineQueue';
 import { clearBufferedSessionWrites } from '@/lib/training/sessionWriteBuffer';
 import TrainingSetupScreen from './training/TrainingSetupScreen';
-import type { SessionPlan, SessionTemplate, MovementIntent, TrainingProfileSnapshot } from '@/lib/training/types';
+import type { SessionPlan, SessionTemplate, TrainingProfileSnapshot } from '@/lib/training/types';
 import { suggestCatchUp, withCatchUpWork, type CatchUpDay, type DateMove } from '@/lib/training/missedSessions';
 import {
   emptyChoices,
@@ -68,6 +65,10 @@ import {
   saveMissedSessionChoices,
   type MissedSessionChoices,
 } from '@/lib/training/missedSessionChoices';
+import { useLoggedLifts } from '@/hooks/useLoggedLifts';
+import { getExerciseById } from '@/lib/training/engine';
+import { weeklyMuscleMap } from '@/lib/training/muscleMap';
+import { shorterSession } from '@/lib/training/shorterSession';
 import { deleteSessionEverywhere, startSessionOnPhone } from '@/lib/training/sessionStart';
 import { logger } from '@/lib/logger';
 import TrainingSessionView from '@/components/training/TrainingSessionView';
@@ -76,12 +77,11 @@ import AlertSetupCard from '@/components/training/AlertSetupCard';
 import SessionPreviewModal from '@/components/training/SessionPreviewModal';
 import GuidedPrepScreen from '@/components/training/GuidedPrepScreen';
 import WeekView from '@/components/training/WeekView';
+import TrainingProgressView from '@/components/training/TrainingProgressView';
 import MissedSessionCard, { weekdayName } from '@/components/training/MissedSessionCard';
 import WeeklyProgrammeReview from '@/components/training/WeeklyProgrammeReview';
 import FourWeekPreview from '@/components/training/FourWeekPreview';
 import { formatEstimatedDuration } from '@/components/training/uiFormat';
-import TrainingAnalyticsScreen from './training/TrainingAnalyticsScreen';
-import { getPrimaryIntentLabels } from '@/utils/trainingIntentLabels';
 import type { DrawerParamList } from '@/navigation/types';
 import { reconcileNotifications } from '@/lib/notifications/NotificationScheduler';
 import {
@@ -126,7 +126,8 @@ import { useAuth } from '@/providers/AuthProvider';
 import { finalizeTrainingSessionAndCleanup } from '@/lib/training/finalizeTrainingSession';
 import { hasPendingClose } from '@/lib/training/closeTrainingSession';
 
-type Tab = 'today' | 'history';
+type Tab = 'today' | 'progress' | 'history';
+const TABS: Array<{ id: Tab; label: string }> = [{ id: 'today', label: 'Today' }, { id: 'progress', label: 'Progress' }, { id: 'history', label: 'History' }];
 /** Normalized action passed to TrainingSessionView; route param may also include 'next_set' (normalized to set_done). */
 type TrainingNotificationAction = {
   action: 'set_done' | 'edit_set';
@@ -165,12 +166,6 @@ function isSameDay(a: Date, b: Date): boolean {
     a.getMonth() === b.getMonth() &&
     a.getDate() === b.getDate()
   );
-}
-
-function isPast(date: Date, today: Date): boolean {
-  const dateDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const todayDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  return dateDay < todayDay;
 }
 
 function withProfileLastPerformance(
@@ -215,6 +210,7 @@ export default function TrainingScreen() {
   const guidedShell = useMemo(() => reclaimGuidedActionCardShell(appTheme), [appTheme]);
   const qc = useQueryClient();
   const route = useRoute<RouteProp<DrawerParamList, 'Training'>>();
+  const navigation = useNavigation<NavigationProp<DrawerParamList, 'Training'>>();
   const { session } = useAuth();
 
   // Bucket 2: Entry chain marker - TrainingScreen mount
@@ -227,14 +223,24 @@ export default function TrainingScreen() {
   const activeSessionIdRef = useRef<string | null>(null);
   activeSessionIdRef.current = activeSessionId;
 
-  // used to focus a session in History later (safe to keep even if not yet wired)
+  /** Workout to open in History, from a finished day in the week. */
   const [historySelectedSessionId, setHistorySelectedSessionId] = useState<string | null>(null);
 
   const [showSetup, setShowSetup] = useState(false);
+  useEffect(() => {
+    if (!route.params?.openSetup) return;
+    setShowSetup(true);
+    navigation.setParams({ openSetup: undefined });
+  }, [route.params?.openSetup, navigation]);
   const [showPreview, setShowPreview] = useState(false);
   const [sessionMode, setSessionMode] = useState<'normal' | 'guided'>('normal');
-  const [showAnalytics, setShowAnalytics] = useState(false);
-  const [pendingPlan, setPendingPlan] = useState<SessionPlan | null>(null);
+  /** The full session of the previewed day. The short version is only used when the user picks it. */
+  const [fullPlan, setPendingPlan] = useState<SessionPlan | null>(null);
+  const [shortChosen, setShortChosen] = useState(false);
+  const [showBlock, setShowBlock] = useState(false);
+  const clearOpenedSession = useCallback(() => setHistorySelectedSessionId(null), []);
+  const shortPlan = useMemo(() => (fullPlan ? shorterSession(fullPlan) : null), [fullPlan]);
+  const pendingPlan = shortChosen && shortPlan ? shortPlan : fullPlan;
   const [selectedProgramDay, setSelectedProgramDay] = useState<any | null>(null);
   const [pendingNotificationAction, setPendingNotificationAction] = useState<TrainingNotificationAction | null>(null);
   const lastNotificationKeyRef = useRef<string | null>(null);
@@ -583,7 +589,7 @@ export default function TrainingScreen() {
 
   // DB-based session resume (cold start / foreground). Cursor state (rest_started_at etc.) is read by session view.
   useEffect(() => {
-    if (showSetup || showAnalytics) return;
+    if (showSetup) return;
     if (sessionsQ.isLoading || !pendingCloseReady) return;
     if (activeSessionIdRef.current) return;
     if (dismissedResumeSessionIdRef.current === inProgressSession?.id) return;
@@ -594,7 +600,6 @@ export default function TrainingScreen() {
     }
   }, [
     showSetup,
-    showAnalytics,
     sessionsQ.isLoading,
     pendingCloseReady,
     inProgressSession,
@@ -668,7 +673,6 @@ export default function TrainingScreen() {
     // Without history nothing is planned: baselines would undo earned progression.
     if (!program || programDaysWeekForUI.length === 0 || !canShowPlans) {
       return {
-        weeklySetsLine: null as string | null,
         summaryEntries: undefined as Parameters<typeof weeklyProgrammeSummary>[0] | undefined,
         muscleSessionCounts: undefined as Record<string, number> | undefined,
         plansByDate: new Map<string, ReturnType<typeof buildProgramDaySession>>(),
@@ -694,7 +698,6 @@ export default function TrainingScreen() {
     })) : undefined;
     return {
       summaryEntries,
-      weeklySetsLine: summaryEntries ? weeklyProgrammeSummary(summaryEntries) : 'Weekly recorded work unavailable',
       muscleSessionCounts,
       plansByDate,
     };
@@ -733,6 +736,7 @@ export default function TrainingScreen() {
     setShowPreview(false);
     setPendingPlan(null);
     setPreviewDay(null);
+    setShortChosen(false);
   }, []);
   useEffect(() => {
     if (!previewDay || planGate !== 'ready') return;
@@ -849,6 +853,7 @@ export default function TrainingScreen() {
         program: { id: program?.id, dayId: programDay.id, weekIndex: programDay.week_index, dayIndex: programDay.day_index, label: programDay.label },
         decisionTrace: {
           notificationMode,
+          ...(plan.shortSession ? { shortSession: true } : {}),
           ...(guidedPreflightRecord ? { guidedPreflight: guidedPreflightRecord } : {}),
           planningProfile: {
             goals: plan.goals, equipment_access: plan.constraints.availableEquipment,
@@ -1275,15 +1280,9 @@ export default function TrainingScreen() {
     if (!programDaysFourWeekQ.data || programDaysFourWeekQ.data.length === 0) return null;
     if (!activeProgramQ.data) return null;
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
+    // Calendar days compared as text: a date read as an instant moves a day west of Greenwich.
     const sorted = [...(programDaysFourWeekQ.data as any[])]
-      .filter((pd) => {
-        const pdDate = new Date(pd.date);
-        pdDate.setHours(0, 0, 0, 0);
-        return pdDate >= today;
-      })
+      .filter((pd) => String(pd.date) >= todayYMD && frozenWeekQ.data?.[pd.id] === undefined)
       .sort((a, b) => a.date.localeCompare(b.date));
 
     if (sorted.length === 0) return null;
@@ -1297,13 +1296,31 @@ export default function TrainingScreen() {
       return {
         programDay: nextDay,
         plan,
-        date: new Date(nextDay.date),
+        date: new Date(`${nextDay.date}T00:00:00`),
       };
     } catch (error) {
       if (__DEV__) logger.debug('[TrainingScreen] next programme proposal unavailable', error);
       return null;
     }
-  }, [programDaysFourWeekQ.data, activeProgramQ.data, weekSessionVolume, buildPlanForProgramDay]);
+  }, [programDaysFourWeekQ.data, activeProgramQ.data, weekSessionVolume, buildPlanForProgramDay, todayYMD, frozenWeekQ.data]);
+
+  const loggedLiftsQ = useLoggedLifts(activeTab !== 'today');
+  const muscleMap = useMemo(() => weeklyMuscleMap({
+    plans: [...weekSessionVolume.plansByDate.values()], lifts: loggedLiftsQ.data ?? [],
+    weekStartMs: weekStart.getTime(), weekEndMs: weekEnd.getTime(), getExercise: getExerciseById,
+  }), [weekSessionVolume.plansByDate, loggedLiftsQ.data, weekStart, weekEnd]);
+
+  /** Shown only for a week the validator rejects; its numbers mean nothing to the user otherwise. */
+  const weekNeedsReview = !!weekSessionVolume.summaryEntries?.some((entry) => entry.frozen === undefined && entry.proposal.weeklyValidation?.status === 'invalid');
+
+  /** Finished days, with the workout to open. */
+  const sessionByDay = useMemo(() => {
+    const byDay = new Map<string, string>();
+    for (const row of (sessionsQ.data ?? []) as Array<{ id: string; program_day_id?: string | null; ended_at?: string | null }>) {
+      if (row.program_day_id && row.ended_at && !byDay.has(row.program_day_id)) byDay.set(row.program_day_id, row.id);
+    }
+    return byDay;
+  }, [sessionsQ.data]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1357,10 +1374,6 @@ export default function TrainingScreen() {
         }}
       />
     );
-  }
-
-  if (showAnalytics) {
-    return <TrainingAnalyticsScreen onClose={() => setShowAnalytics(false)} />;
   }
 
   if (activeSessionView === 'ready' && activeSessionId && activeSessionQ.data) {
@@ -1551,56 +1564,35 @@ export default function TrainingScreen() {
         }}
       >
         <View style={{ flex: 1, flexDirection: 'row', gap: 8, minWidth: 0 }} accessibilityRole="tablist">
-          <Button
-            mode={activeTab === 'today' ? 'contained' : 'outlined'}
-            onPress={() => setActiveTab('today')}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === 'today' }}
-            accessibilityLabel="Today"
-            buttonColor={activeTab === 'today' ? theme.colors.primary : undefined}
-            textColor={activeTab === 'today' ? theme.colors.onPrimary : undefined}
-            style={[{ flex: 1, minWidth: 0 }, activeTab === 'today' ? primaryCapsule.style : tertiaryCapsule.style]}
-            contentStyle={[
-              activeTab === 'today' ? primaryCapsule.contentStyle : tertiaryCapsule.contentStyle,
-              { paddingHorizontal: 10 },
-            ]}
-            labelStyle={
-              activeTab === 'today'
-                ? [primaryCapsule.labelStyle, { color: theme.colors.onPrimary }]
-                : tertiaryCapsule.labelStyle
-            }
-          >
-            Today
-          </Button>
-          <Button
-            mode={activeTab === 'history' ? 'contained' : 'outlined'}
-            onPress={() => setActiveTab('history')}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === 'history' }}
-            accessibilityLabel="History"
-            buttonColor={activeTab === 'history' ? theme.colors.primary : undefined}
-            textColor={activeTab === 'history' ? theme.colors.onPrimary : undefined}
-            style={[{ flex: 1, minWidth: 0 }, activeTab === 'history' ? primaryCapsule.style : tertiaryCapsule.style]}
-            contentStyle={[
-              activeTab === 'history' ? primaryCapsule.contentStyle : tertiaryCapsule.contentStyle,
-              { paddingHorizontal: 10 },
-            ]}
-            labelStyle={
-              activeTab === 'history'
-                ? [primaryCapsule.labelStyle, { color: theme.colors.onPrimary }]
-                : tertiaryCapsule.labelStyle
-            }
-          >
-            History
-          </Button>
+          {TABS.map(({ id, label }) => {
+            const selected = activeTab === id;
+            const capsule = selected ? primaryCapsule : tertiaryCapsule;
+            return (
+              <Button
+                key={id}
+                mode={selected ? 'contained' : 'outlined'}
+                compact
+                onPress={() => {
+                  // Progress is about the current week, whichever week was being looked at.
+                  if (id === 'progress') setCurrentWeekAnchor(new Date());
+                  setActiveTab(id);
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                accessibilityLabel={label}
+                buttonColor={selected ? theme.colors.primary : undefined}
+                textColor={selected ? theme.colors.onPrimary : undefined}
+                style={[{ flex: 1, minWidth: 0 }, capsule.style]}
+                // One height for all three: the capsules differ, which pushed the unselected labels up.
+                contentStyle={[primaryCapsule.contentStyle, { paddingHorizontal: 0 }]}
+                labelStyle={[capsule.labelStyle, { marginHorizontal: 4 }, selected ? { color: theme.colors.onPrimary } : null]}
+              >
+                {label}
+              </Button>
+            );
+          })}
         </View>
         <View style={{ flexDirection: 'row', flexShrink: 0 }}>
-          <IconButton
-            icon="chart-line"
-            size={22}
-            onPress={() => setShowAnalytics(true)}
-            accessibilityLabel="View analytics"
-          />
           <IconButton
             icon="cog"
             size={22}
@@ -1774,111 +1766,22 @@ export default function TrainingScreen() {
                   ]}
                   onPress={() => handleDayPress(nextSession.programDay)}
                 >
-                  <Card.Content style={{ padding: appTheme.spacing.md }}>
-                    <View
-                      style={{
-                        flexDirection: 'column',
-                        alignItems: 'stretch',
-                        marginBottom: appTheme.spacing.sm,
-                        gap: appTheme.spacing.sm,
-                      }}
-                    >
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text
-                          variant="titleMedium"
-                          style={{
-                            fontWeight: '700',
-                            color: theme.colors.onPrimaryContainer,
-                            marginBottom: appTheme.spacing.xs,
-                          }}
-                        >
-                          Next Session
-                        </Text>
-
-                        <Text
-                          variant="bodySmall"
-                          style={{ color: theme.colors.onPrimaryContainer, marginBottom: appTheme.spacing.xs }}
-                        >
-                          {(() => {
-                            const day = nextSession.programDay;
-                            if (day.week_index && day.day_index !== undefined) {
-                              return `Week ${day.week_index} • Day ${day.day_index} — ${day.label}`;
-                            }
-                            return day.label;
-                          })()}
-                        </Text>
-
-                        {(() => {
-                          const today = new Date();
-                          today.setHours(0, 0, 0, 0);
-                          const sessionDate = new Date(nextSession.date);
-                          sessionDate.setHours(0, 0, 0, 0);
-
-                          let dateLabel = 'Today';
-                          if (!isSameDay(sessionDate, today)) {
-                            const tomorrow = addDays(today, 1);
-                            if (isSameDay(sessionDate, tomorrow)) {
-                              dateLabel = 'Tomorrow';
-                            } else {
-                              dateLabel = sessionDate.toLocaleDateString('en-US', {
-                                month: 'short',
-                                day: 'numeric',
-                              });
-                            }
-                          }
-
-                          return (
-                            <Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer, opacity: 0.8 }}>
-                              {dateLabel}
-                            </Text>
-                          );
-                        })()}
-                      </View>
-
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          gap: appTheme.spacing.xs,
-                          flexWrap: 'wrap',
-                          justifyContent: 'flex-start',
-                          alignItems: 'center',
-                        }}
-                      >
-                        {getPrimaryIntentLabels((nextSession.programDay.intents || []) as MovementIntent[], 2).map(
-                          (label, idx) => (
-                            <Chip
-                              key={`next_${idx}`}
-                              mode="flat"
-                              compact
-                              textStyle={{
-                                fontSize: 10,
-                                fontWeight: '600',
-                                color: theme.colors.onPrimary,
-                              }}
-                              style={{
-                                backgroundColor: theme.colors.primary,
-                                maxWidth: '100%',
-                              }}
-                            >
-                              {label}
-                            </Chip>
-                          ),
-                        )}
-                      </View>
-                    </View>
-
-                    {nextSession.plan.estimatedDurationMinutes ? (
-                      <Text
-                        variant="bodySmall"
-                        style={{
-                          color: theme.colors.onPrimaryContainer,
-                          opacity: 0.8,
-                          marginBottom: appTheme.spacing.sm,
-                        }}
-                      >
-                        {formatEstimatedDuration(nextSession.plan.estimatedDurationMinutes)}
-                      </Text>
-                    ) : null}
+                  <Card.Content style={{ padding: appTheme.spacing.lg }}>
+                    <Text variant="labelLarge" style={{ color: theme.colors.onPrimaryContainer, opacity: 0.8 }}>
+                      {isSameDay(nextSession.date, new Date())
+                        ? 'Today'
+                        : isSameDay(nextSession.date, addDays(new Date(), 1))
+                          ? 'Tomorrow'
+                          : nextSession.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}
+                    </Text>
+                    <Text variant="headlineSmall" style={{ fontWeight: '700', color: theme.colors.onPrimaryContainer, marginTop: 2 }}>
+                      {nextSession.programDay.label}
+                    </Text>
+                    <Text variant="bodyMedium" style={{ color: theme.colors.onPrimaryContainer, opacity: 0.8, marginTop: 2, marginBottom: appTheme.spacing.md }}>
+                      {nextSession.plan.template === 'run'
+                        ? formatEstimatedDuration(nextSession.plan.estimatedDurationMinutes)
+                        : `${nextSession.plan.exercises.length} exercises, ${formatEstimatedDuration(nextSession.plan.estimatedDurationMinutes)}`}
+                    </Text>
 
                     <Button
                       mode="contained"
@@ -1890,15 +1793,7 @@ export default function TrainingScreen() {
                       buttonColor={theme.colors.primary}
                       textColor={theme.colors.onPrimary}
                     >
-                      {(() => {
-                        const today = new Date();
-                        today.setHours(0, 0, 0, 0);
-                        const sessionDate = new Date(nextSession.date);
-                        sessionDate.setHours(0, 0, 0, 0);
-                        if (isSameDay(sessionDate, today)) return 'Start';
-                        if (isPast(sessionDate, today)) return 'Review';
-                        return 'Preview';
-                      })()}
+                      {isSameDay(nextSession.date, new Date()) ? 'Start' : 'Preview'}
                     </Button>
                   </Card.Content>
                 </Card>
@@ -1950,44 +1845,20 @@ export default function TrainingScreen() {
               >
                 <View style={{ flex: 1, minWidth: 160 }}>
                   <Text variant="titleMedium" style={{ fontWeight: '700', color: theme.colors.onSurface }}>
-                    This Week
+                    {todayYMD >= toYMD(weekStart) && todayYMD <= toYMD(weekEnd) ? 'This week' : weekNumber != null ? `Week ${weekNumber}` : 'Week'}
                   </Text>
                   <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {weekNumber != null ? `Week ${weekNumber} • ` : ''}{weekStart.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – {weekEnd.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                    {weekStart.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – {weekEnd.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                   </Text>
                 </View>
 
-                <View style={{ flexDirection: 'row', gap: 8, flexShrink: 0 }}>
-                  <Button
-                    mode="outlined"
-                    compact
-                    onPress={() => setCurrentWeekAnchor((prev) => addDays(prev, -7))}
-                    style={tertiaryCapsule.style}
-                    contentStyle={[tertiaryCapsule.contentStyle, { minWidth: 64 }]}
-                    labelStyle={tertiaryCapsule.labelStyle}
-                  >
-                    Prev
-                  </Button>
-                  <Button
-                    mode="outlined"
-                    compact
-                    onPress={() => setCurrentWeekAnchor((prev) => addDays(prev, 7))}
-                    style={tertiaryCapsule.style}
-                    contentStyle={[tertiaryCapsule.contentStyle, { minWidth: 64 }]}
-                    labelStyle={tertiaryCapsule.labelStyle}
-                  >
-                    Next
-                  </Button>
+                <View style={{ flexDirection: 'row', flexShrink: 0 }}>
+                  <IconButton icon="chevron-left" onPress={() => setCurrentWeekAnchor((prev) => addDays(prev, -7))} accessibilityLabel="Previous week" />
+                  <IconButton icon="chevron-right" onPress={() => setCurrentWeekAnchor((prev) => addDays(prev, 7))} accessibilityLabel="Next week" />
                 </View>
               </View>
 
-              <WeeklyProgrammeReview entries={weekSessionVolume.summaryEntries} />
-              {weekSessionVolume.weeklySetsLine ? (
-                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: appTheme.spacing.sm }}>
-                  {weekSessionVolume.weeklySetsLine}
-                </Text>
-              ) : null}
-
+              {weekNeedsReview ? <WeeklyProgrammeReview entries={weekSessionVolume.summaryEntries} /> : null}
               {programDaysWeekQ.isLoading ? (
                 <View style={{ paddingVertical: 16 }}>
                   <ActivityIndicator />
@@ -1995,76 +1866,46 @@ export default function TrainingScreen() {
               ) : (
                 <WeekView
                   programDays={programDaysWeekForUI as any}
-                  currentDate={currentWeekAnchor}
                   onDayPress={handleDayPress}
+                  doneDayIds={sessionByDay}
+                  onOpenWorkout={(id) => {
+                    setHistorySelectedSessionId(id);
+                    setActiveTab('history');
+                  }}
                 />
               )}
             </View>
 
-            {/* 4-Week Preview */}
-            <View style={{ marginBottom: appTheme.spacing.lg }}>
-              <Text
-                variant="titleMedium"
-                style={{ fontWeight: '700', marginBottom: appTheme.spacing.md, color: theme.colors.onSurface }}
-              >
-                4-Week Program
-              </Text>
-
-              {programDaysFourWeekQ.isLoading ? (
-                <View style={{ paddingVertical: 16 }}>
-                  <ActivityIndicator />
-                </View>
-              ) : (
-                <FourWeekPreview programDays={programDaysFourWeekForUI as any} />
-              )}
-            </View>
-
-            {/* Recent sessions */}
-            {sessionsQ.isLoading ? (
-              <View style={{ paddingVertical: 24 }}>
-                <ActivityIndicator />
-              </View>
-            ) : sessionsQ.data && sessionsQ.data.length > 0 ? (
+            <Button
+              mode="text"
+              icon={showBlock ? 'chevron-up' : 'chevron-down'}
+              onPress={() => setShowBlock((value) => !value)}
+              accessibilityState={{ expanded: showBlock }}
+              style={{ alignSelf: 'flex-start', marginBottom: appTheme.spacing.sm }}
+            >
+              {showBlock ? 'Hide the full 4 weeks' : 'Show the full 4 weeks'}
+            </Button>
+            {showBlock ? (
               <View style={{ marginBottom: appTheme.spacing.lg }}>
-                <Text
-                  variant="titleMedium"
-                  style={{ marginBottom: appTheme.spacing.md, fontWeight: '700', color: theme.colors.onSurface }}
-                >
-                  Recent sessions
-                </Text>
-
-                {(sessionsQ.data as any[]).slice(0, 5).map((s: any) => (
-                  <Card
-                    key={s.id}
-                    mode="outlined"
-                    style={{
-                      marginBottom: appTheme.spacing.sm,
-                      backgroundColor: theme.colors.surface,
-                      borderRadius: appTheme.borderRadius.xl,
-                    }}
-                    onPress={() => {
-                      setHistorySelectedSessionId(s.id);
-                      setActiveTab('history');
-                    }}
-                  >
-                    <Card.Content>
-                      <Text variant="titleSmall" style={{ fontWeight: '700', color: theme.colors.onSurface }}>
-                        {s.started_at ? new Date(s.started_at).toLocaleDateString() : 'Session'}
-                      </Text>
-                      <Text
-                        variant="bodySmall"
-                        style={{ color: theme.colors.onSurfaceVariant, marginTop: appTheme.spacing.xs }}
-                      >
-                        {s.mode === 'timed' ? 'Timed' : 'Manual'} • {Object.keys(s.goals || {}).length} exercise{Object.keys(s.goals || {}).length === 1 ? '' : 's'}
-                      </Text>
-                    </Card.Content>
-                  </Card>
-                ))}
+                <FourWeekPreview programDays={programDaysFourWeekForUI as any} />
               </View>
             ) : null}
           </>
+        ) : activeTab === 'progress' ? (
+          <TrainingProgressView
+            lifts={loggedLiftsQ.data}
+            isLoading={loggedLiftsQ.isLoading}
+            isError={loggedLiftsQ.isError}
+            onRetry={() => void loggedLiftsQ.refetch()}
+            muscleMap={muscleMap}
+          />
         ) : (
-          <TrainingHistoryView sessions={(sessionsQ.data as any[]) || []} isLoading={sessionsQ.isLoading} />
+          <TrainingHistoryView
+            sessions={(sessionsQ.data as any[]) || []}
+            isLoading={sessionsQ.isLoading}
+            openSessionId={historySelectedSessionId}
+            onSessionOpened={clearOpenedSession}
+          />
         )}
       </ScrollView>
 
@@ -2079,7 +1920,7 @@ export default function TrainingScreen() {
         } : undefined}
         sessionMode={sessionMode}
         onSessionModeChange={setSessionMode}
-        weeklySetsLine={weekSessionVolume.weeklySetsLine}
+        shortVersion={shortPlan ? { active: shortChosen, minutes: Math.round(shortPlan.estimatedDurationMinutes), onToggle: () => setShortChosen((value) => !value) } : null}
         onConfirm={() => void handleConfirmSession()}
         onStartInNormal={() => void handleConfirmSession({ startInNormal: true })}
         startDisabled={startInFlight || startSessionMutation.isPending || planGate !== 'ready' || pendingPlanToken !== planToken}

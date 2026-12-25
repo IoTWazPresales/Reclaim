@@ -2,11 +2,8 @@ import React, { useState } from 'react';
 import { View, ScrollView, TouchableOpacity } from 'react-native';
 import { Button, Chip, useTheme, TextInput, Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { OnboardingStackParamList } from '@/routing/OnboardingNavigator';
 import { createMoodCheckin } from '@/lib/api';
-import { useSyncOnboardingRoute } from '@/hooks/useSyncOnboardingRoute';
+import { useOnboardingStep } from '@/hooks/useOnboardingStep';
 import { setOnboardingMoodSavedHint } from '@/lib/onboardingProgress';
 import { useAuth } from '@/providers/AuthProvider';
 import Animated, { FadeInUp, ReduceMotion } from 'react-native-reanimated';
@@ -15,17 +12,15 @@ import {
   RECLAIM_SCREEN_TOP_INSET,
 } from '@/theme/reclaimScreenLayout';
 
-type Nav = NativeStackNavigationProp<OnboardingStackParamList, 'MoodCheckin'>;
 
 const enter = (delay: number) =>
   FadeInUp.delay(delay).duration(450).springify().damping(22).reduceMotion(ReduceMotion.System);
 
 export default function MoodCheckinScreen() {
   const theme = useTheme();
-  const navigation = useNavigation<Nav>();
   const { session } = useAuth();
   const userId = session?.user?.id;
-  useSyncOnboardingRoute('MoodCheckin');
+  const { goNext, goBack } = useOnboardingStep('MoodCheckin');
   const [rating, setRating] = useState<number>(7);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -37,7 +32,7 @@ export default function MoodCheckinScreen() {
     try {
       await createMoodCheckin({ rating, note: note.trim() || undefined, source: 'onboarding' });
       if (userId) await setOnboardingMoodSavedHint(userId);
-      navigation.replace('Reset');
+      goNext();
     } catch (e: any) {
       setSaveError(e?.message ?? 'Could not save your mood right now.');
     } finally {
@@ -47,7 +42,7 @@ export default function MoodCheckinScreen() {
 
   function continueWithoutSaving() {
     setSaveError(null);
-    navigation.replace('Reset');
+    goNext();
   }
 
   return (
@@ -60,7 +55,7 @@ export default function MoodCheckinScreen() {
       }}
     >
       <TouchableOpacity
-        onPress={() => navigation.goBack()}
+        onPress={goBack}
         style={{ marginBottom: 16, alignSelf: 'flex-start' }}
         accessibilityLabel="Go back"
       >

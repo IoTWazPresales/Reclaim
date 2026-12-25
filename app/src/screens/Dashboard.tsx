@@ -73,6 +73,7 @@ import { MilestoneCelebrationModal } from '@/components/dashboard/MilestoneCeleb
 import { maybeRequestStoreReview } from '@/lib/storeReview';
 import { getUserSettings } from '@/lib/userSettings';
 import { logTelemetry } from '@/lib/telemetry';
+import { takeOnboardingLanding } from '@/lib/onboardingFocus';
 import {
   navigateToAnalytics,
   navigateToMeds,
@@ -272,6 +273,15 @@ function Dashboard() {
   });
 
   const hapticsEnabled = userSettingsQ.data?.hapticsEnabled ?? true;
+
+  // Straight after setup, open the part the user asked for. Home stays one step back.
+  useEffect(() => {
+    const landing = takeOnboardingLanding();
+    if (landing === 'training') navigateToTraining({ openSetup: true });
+    else if (landing === 'sleep') navigateToSleep();
+    else if (landing === 'mood') navigateToMood();
+    else if (landing === 'meds') navigateToMeds();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

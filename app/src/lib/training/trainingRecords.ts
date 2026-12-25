@@ -97,6 +97,8 @@ export type LiftTrend = { exerciseId: string; exerciseName: string; unit: 'kg' |
  * comparing two single workouts would show a loss that is only a lighter day.
  */
 const TREND_WINDOW = 3;
+/** Share of the best estimate below which a workout is left out of the line. */
+const TREND_FLOOR = 0.4;
 function trendChange(points: TrendPoint[]): number {
   const window = Math.min(TREND_WINDOW, Math.floor(points.length / 2));
   if (window < 1) return 0;
@@ -120,7 +122,10 @@ export function liftTrends(lifts: LoggedLift[], getExercise: ExerciseLookup): Li
       if (!top) return [];
       return [{ date: lift.startedAt, sessionId: lift.sessionId, value: measure === 'reps' ? top.reps : Math.round(setStrength(top) * 10) / 10, weight: top.weight, reps: top.reps }];
     });
-    if (points.length) byExercise.set(exerciseId, { measure, points });
+    const top = Math.max(...points.map((point) => point.value));
+    // A try-out or warm-up only: it says nothing about strength and would flatten the rest of the line.
+    const real = measure === 'load' ? points.filter((point) => point.value >= top * TREND_FLOOR) : points;
+    if (real.length) byExercise.set(exerciseId, { measure, points: real });
   }
   return [...byExercise].map(([exerciseId, { measure, points }]): LiftTrend => {
     const exercise = getExercise(exerciseId)!;

@@ -75,8 +75,8 @@ export function navigateToMindfulness() {
   safeNavigate('App', { screen: 'Mindfulness' });
 }
 
-export function navigateToTraining() {
-  safeNavigate('App', { screen: 'Training' });
+export function navigateToTraining(params?: { openSetup?: boolean }) {
+  safeNavigate('App', params ? { screen: 'Training', params } : { screen: 'Training' });
 }
 
 /** Optional: jump into onboarding explicitly */

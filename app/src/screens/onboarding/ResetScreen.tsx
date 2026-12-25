@@ -2,11 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { View, ScrollView, TouchableOpacity } from 'react-native';
 import { Button, useTheme, Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { OnboardingStackParamList } from '@/routing/OnboardingNavigator';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { useSyncOnboardingRoute } from '@/hooks/useSyncOnboardingRoute';
+import { useOnboardingStep } from '@/hooks/useOnboardingStep';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -18,7 +15,6 @@ import Animated, {
   ReduceMotion,
 } from 'react-native-reanimated';
 
-type Nav = NativeStackNavigationProp<OnboardingStackParamList, 'Reset'>;
 
 const CUES = [
   { start: 0,  end: 10, text: 'Inhale through your nose… top it up with a second small inhale.', phase: 'Inhale' },
@@ -35,9 +31,8 @@ const enter = (delay: number) =>
 
 export default function ResetScreen() {
   const theme    = useTheme();
-  const nav      = useNavigation<Nav>();
   const reduced  = useReducedMotion();
-  useSyncOnboardingRoute('Reset');
+  const { goNext, goBack } = useOnboardingStep('Reset');
 
   const [secondsLeft, setSecondsLeft] = useState(60);
   const [running, setRunning]         = useState(false);
@@ -111,7 +106,7 @@ export default function ResetScreen() {
   return (
     <View style={{ flex: 1, padding: 24, backgroundColor: theme.colors.background }}>
       <TouchableOpacity
-        onPress={() => nav.goBack()}
+        onPress={goBack}
         style={{ marginBottom: 16, alignSelf: 'flex-start' }}
         accessibilityLabel="Go back"
       >
@@ -287,7 +282,7 @@ export default function ResetScreen() {
         {sessionComplete ? (
           <Button
             mode="contained"
-            onPress={() => nav.replace('Meds')}
+            onPress={goNext}
             style={{ marginBottom: 12 }}
             contentStyle={{ paddingVertical: 4 }}
             accessibilityLabel="Continue to medications step"
@@ -313,7 +308,7 @@ export default function ResetScreen() {
           </Button>
         )}
         {!sessionComplete ? (
-          <Button mode="text" onPress={() => nav.replace('Meds')} accessibilityLabel="Skip reset">
+          <Button mode="text" onPress={goNext} accessibilityLabel="Skip reset">
             Not now
           </Button>
         ) : null}

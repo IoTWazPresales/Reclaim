@@ -64,7 +64,7 @@ describe('SessionPreviewModal programme review', () => {
     const before = JSON.stringify(plan);
     const html = render(plan);
     expect(html).toContain('Programme week unresolved');
-    expect(html).toContain('weight confirmation required');
+    expect(html).toContain('set your starting weight');
     expect(html).toContain('Set starting weights for 1 exercise');
     expect(html).toContain('Leg Press');
     expect(html).not.toContain('Original load diagnostic.'); // Collapsed into the block.
@@ -94,11 +94,12 @@ describe('SessionPreviewModal programme review', () => {
       <PreviewProgrammeReview issues={previewExerciseIssues(plan, location, 'leg_press')} developerDetails={false} />
     </>);
     expect(production).toContain('Set starting weights for 1 exercise');
-    expect(production).toContain('Original history barrier.');
-    expect(production).toContain('Policy review pending');
-    for (const internal of ['load_requires_confirmation', 'history_evidence_unverified', 'policy_unresolved', 'docs/', 'Source:', 'Slot 1:0', 'quadHeavy', 'Day 3', 'leg_press', 'synthetic:test']) {
+    // N-0088: warnings a user cannot act on stay in development builds; a broken plan is still said out loud.
+    for (const internal of ['Original history barrier.', 'Policy review pending', 'load_requires_confirmation', 'history_evidence_unverified', 'policy_unresolved', 'docs/', 'Source:', 'Slot 1:0', 'quadHeavy', 'Day 3', 'leg_press', 'synthetic:test']) {
       expect(production).not.toContain(internal);
     }
+    plan.weeklyValidation!.status = 'invalid';
+    expect(renderToStaticMarkup(<PreviewProgrammeReview plan={plan} location={location} developerDetails={false} />)).toContain('save your plan again');
     const development = renderToStaticMarkup(<PreviewProgrammeReview issues={previewExerciseIssues(plan, location, 'leg_press')} developerDetails />);
     expect(development).toContain('history_evidence_unverified');
     expect(development).toContain('Source: docs/training/ROUTINE_AUDIT.md');

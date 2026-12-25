@@ -50,6 +50,8 @@ function isUnqualifiedHistory(exercise: Exercise, history: ExercisePerformance):
   const reasons: string[] = [];
   if (!history.sessionComplete) reasons.push('session_unfinished');
   if (evidence.reasons.includes('exercise_skipped_or_unknown')) reasons.push('exercise_skipped_or_unknown');
+  // The session's own times are not in the projection either; a workout closed before its last set synced has this.
+  if (evidence.reasons.includes('completion_outside_session')) reasons.push('completion_outside_session');
   if (history.sets.length < history.plannedSetCount!) reasons.push('incomplete_or_invalid_sets');
   const incomplete = reasons.length > 0;
   if (loading.prescriptionType !== 'reps') reasons.push('unsupported_prescription_unit');
