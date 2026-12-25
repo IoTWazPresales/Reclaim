@@ -11,6 +11,11 @@ const finalizeMocks = vi.hoisted(() => ({
   enqueueOperation: vi.fn(),
 }));
 
+vi.mock('@/lib/training/localSessionStore', () => ({
+  forgetLocalSession: async () => {}, markLocalSessionEnded: async () => {}, markLocalSessionStarted: async () => {}, keepLocalSession: async () => {},
+  loadLocalSession: async () => null, listLocalSessions: async () => [], keepOpenSessionsOnPhone: () => {}, withLocalSessions: (rows: unknown) => rows,
+}));
+vi.mock('@/lib/training/sessionStart', () => ({ deliverSessionStart: async () => true }));
 vi.mock('@/lib/api', () => ({
   getTrainingSession: vi.fn(),
   updateTrainingSession: (...args: unknown[]) => finalizeMocks.updateTrainingSession(...args),

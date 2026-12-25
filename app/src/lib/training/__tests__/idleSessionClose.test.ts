@@ -10,6 +10,11 @@ const h = vi.hoisted(() => ({
   hcWrites: [] as any[],
 }));
 
+vi.mock('@/lib/training/localSessionStore', () => ({
+  forgetLocalSession: async () => {}, markLocalSessionEnded: async () => {}, markLocalSessionStarted: async () => {}, keepLocalSession: async () => {},
+  loadLocalSession: async () => null, listLocalSessions: async () => [], keepOpenSessionsOnPhone: () => {}, withLocalSessions: (rows: unknown) => rows,
+}));
+vi.mock('@/lib/training/sessionStart', () => ({ deliverSessionStart: async () => true }));
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
     getItem: vi.fn(async (k: string) => h.disk.get(k) ?? null),

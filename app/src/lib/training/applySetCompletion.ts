@@ -16,6 +16,7 @@ import {
   type OfflineOperation,
 } from '@/lib/training/offlineQueue';
 import { isNetworkAvailable } from '@/lib/training/offlineSync';
+import { deliverSessionStart } from '@/lib/training/sessionStart';
 import { inSessionOrder } from '@/lib/training/sessionWriteQueue';
 import { logger } from '@/lib/logger';
 import { withSessionItemMutationLock } from './sessionItemMutationLock';
@@ -85,6 +86,11 @@ async function save(operation: QueuedSet, queued: boolean): Promise<boolean> {
     if (!(await isNetworkAvailable())) {
       if (!queued) throw new Error('This set could not be saved on the phone or online.');
       report('training_offline_queue_used', { operation: 'insertSetLog' });
+      return false;
+    }
+    // A set cannot arrive before the workout it belongs to.
+    if (operation.sessionId && !(await deliverSessionStart(operation.sessionId))) {
+      if (!queued) throw new Error('This set could not be saved on the phone or online.');
       return false;
     }
     return whileSendingSet(operation.id, async () => {

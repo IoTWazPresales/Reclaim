@@ -55,14 +55,23 @@ export async function syncOfflineQueue(): Promise<{
       Number(a.type === 'finalizeSession') - Number(b.type === 'finalizeSession')
     );
 
+    // A session the server does not have yet: its sets, edits and close wait with it.
+    const notStarted = new Set<string>();
+    const sessionOf = (op: OfflineOperation) => (op.type === 'startSession' || op.type === 'createSession' ? op.id : op.sessionId);
+
     // Each result is stored at once, so work queued during the sync is never overwritten.
-    for (const operation of sortedQueue) {
-      if (!isRetryReady(operation)) continue;
+    for (const operation of sortedQueue.sort((a, b) => Number(b.type === 'startSession') - Number(a.type === 'startSession'))) {
+      if (operation.type !== 'startSession' && notStarted.has(sessionOf(operation) ?? '')) continue;
+      if (!isRetryReady(operation)) {
+        if (operation.type === 'startSession') notStarted.add(operation.id);
+        continue;
+      }
       if (operation.type === 'insertSetLog' && isSetBeingSent(operation.id)) continue;
 
       try {
         const result = await syncOperation(operation);
         if (result === 'blocked') {
+          if (operation.type === 'startSession') notStarted.add(operation.id);
           await markOperationAttempt(operation);
           continue;
         }
@@ -162,6 +171,11 @@ async function replayItemChange(operation: Extract<OfflineOperation, { type: 'up
 
 async function syncOperation(operation: OfflineOperation): Promise<SyncResult> {
   switch (operation.type) {
+    case 'startSession': {
+      const { deliverSessionStart } = await import('@/lib/training/sessionStart');
+      return (await deliverSessionStart(operation.id)) ? 'success' : 'blocked';
+    }
+
     case 'createSession':
       {
         const precheck = await precheckExistsById(
@@ -228,6 +242,7 @@ async function syncOperation(operation: OfflineOperation): Promise<SyncResult> {
  */
 function getOperationId(operation: OfflineOperation): string {
   switch (operation.type) {
+    case 'startSession':
     case 'createSession':
       return operation.id;
     case 'upsertItem':

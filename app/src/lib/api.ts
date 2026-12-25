@@ -1,6 +1,7 @@
 import { isDiscardedSession } from './training/historySessionVisibility';
 import { completedPerformanceHistory } from './training/performanceHistory';
 import { wholeNumber } from './health/dailyActivity';
+import { listLocalSessions, withLocalSessions } from './training/localSessionStore';
 import type { LoggedLift } from './training/trainingRecords';
 import { HISTORY_SESSIONS_PER_EXERCISE } from './training/progression';
 import { withSessionItemMutationLock } from './training/sessionItemMutationLock';
@@ -2161,10 +2162,10 @@ export async function listTrainingSessions(limit = 30): Promise<TrainingSessionR
     if (error) throw new Error(error.message);
     const rows = ((data ?? []) as TrainingSessionRow[]).filter((row) => !isDiscardedSession(row));
     await saveReadCache(user.id, cacheKey, rows);
-    return rows;
+    return withLocalSessions(rows, await listLocalSessions(), true);
   } catch (e) {
     const cached = await loadReadCache<TrainingSessionRow[]>(user.id, cacheKey);
-    if (cached && Array.isArray(cached)) return cached;
+    if (cached && Array.isArray(cached)) return withLocalSessions(cached, await listLocalSessions(), false);
     throw e;
   }
 }
@@ -2288,6 +2289,50 @@ export async function getTrainingSessionItemById(itemId: string): Promise<Traini
 /**
  * Create training session items (from plan)
  */
+/** One started session with its exercises, sent together. Rows that already exist were sent before. */
+export async function insertStartedSession(session: Record<string, unknown> & { id: string }, items: TrainingSessionItemRow[]): Promise<void> {
+  const user = await requireUser();
+  const alreadySent = (error: { code?: string } | null) => error?.code === '23505';
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), START_SESSION_TIMEOUT_MS);
+  try {
+    const { error } = await supabase.from('training_sessions').insert({ ...session, user_id: user.id }).abortSignal(timeout.signal);
+    if (error && !alreadySent(error)) throw Object.assign(new Error(error.message), { code: error.code });
+    if (!items.length) return;
+    const { error: itemsError } = await supabase.from('training_session_items')
+      .insert(items.map(({ id, session_id, exercise_id, order_index, planned }) => ({ id, session_id, exercise_id, order_index, planned, performed: null, skipped: false })))
+      .abortSignal(timeout.signal);
+    if (itemsError && !alreadySent(itemsError)) throw Object.assign(new Error(itemsError.message), { code: itemsError.code });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+const START_SESSION_TIMEOUT_MS = 15_000;
+
+/**
+ * Read from the server and keep a copy; without an answer in time, the copy. A read that has no
+ * copy yet waits for the server as before.
+ */
+const COPY_AFTER_MS = 8_000;
+async function readOrCopy<T>(userId: string, key: string, read: () => Promise<T>): Promise<T> {
+  const copy = loadReadCache<{ value: T }>(userId, key);
+  try {
+    const value = await new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        copy.then((saved) => { if (saved) reject(new Error('Server read timed out')); }, reject);
+      }, COPY_AFTER_MS);
+      read().then(resolve, reject).finally(() => clearTimeout(timer));
+    });
+    await saveReadCache(userId, key, { value });
+    return value;
+  } catch (e) {
+    const saved = await copy;
+    if (!saved) throw e;
+    logger.debug('[readOrCopy] using the copy on this phone', { key, error: (e as Error)?.message });
+    return saved.value;
+  }
+}
+
 export async function createTrainingSessionItems(
   sessionId: string,
   items: Array<{
@@ -2695,22 +2740,32 @@ export async function getPreviousPrescriptions(): Promise<Record<string, import(
 export async function getFrozenProgramDayItems(programDayIds: string[]): Promise<Record<string, TrainingSessionItemRow[]>> {
   const user = await requireUser();
   if (!programDayIds.length) return {};
-  const { data, error } = await supabase.from('training_sessions')
-    .select('id, program_day_id, started_at, created_at, decision_trace, summary, training_session_items(*)')
-    .in('program_day_id', programDayIds)
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false });
-  if (error) throw new Error(error.message);
-  const grouped: Record<string, TrainingSessionItemRow[]> = {};
-  for (const row of data ?? []) {
-    if (isDiscardedSession(row)) continue; // N-0077: a zero-set session does not complete its day.
-    const items = (row.training_session_items ?? []) as TrainingSessionItemRow[];
-    const guided = row.decision_trace?.notificationMode === 'guided' && items.length > 0;
-    if (!row.started_at && !guided) continue;
-    if (!(row.program_day_id in grouped)) grouped[row.program_day_id] = items;
+  let fromServer = false;
+  const started = await readOrCopy<Record<string, TrainingSessionItemRow[]>>(user.id, `training_started_days:${programDayIds[0]}`, async () => {
+    const { data, error } = await supabase.from('training_sessions')
+      .select('id, program_day_id, started_at, created_at, decision_trace, summary, training_session_items(*)')
+      .in('program_day_id', programDayIds)
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false });
+    if (error) throw new Error(error.message);
+    const grouped: Record<string, TrainingSessionItemRow[]> = {};
+    for (const row of data ?? []) {
+      if (isDiscardedSession(row)) continue; // N-0077: a zero-set session does not complete its day.
+      const items = (row.training_session_items ?? []) as TrainingSessionItemRow[];
+      const guided = row.decision_trace?.notificationMode === 'guided' && items.length > 0;
+      if (!row.started_at && !guided) continue;
+      if (!(row.program_day_id in grouped)) grouped[row.program_day_id] = items;
+    }
+    fromServer = true;
+    return grouped;
+  });
+  // Started here and not on the server yet, or started since the copy was made.
+  for (const entry of await listLocalSessions()) {
+    const dayId = (entry.session as { program_day_id?: string | null }).program_day_id;
+    if (dayId && programDayIds.includes(dayId) && !(dayId in started) && (entry.startWaiting || !fromServer)) started[dayId] = entry.items;
   }
-  return grouped;
+  return started;
 }
 
 /**
@@ -2810,18 +2865,19 @@ export type TrainingProfileRow = {
  */
 export async function getTrainingProfile(): Promise<TrainingProfileRow | null> {
   const user = await requireUser();
+  return readOrCopy<TrainingProfileRow | null>(user.id, 'training_profile', async () => {
+    const { data, error } = await supabase
+      .from('training_profiles')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-  const { data, error } = await supabase
-    .from('training_profiles')
-    .select('*')
-    .eq('user_id', user.id)
-    .order('updated_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    if (error) throw new Error(error.message);
 
-  if (error) throw new Error(error.message);
-
-  return (data as TrainingProfileRow | null) ?? null;
+    return (data as TrainingProfileRow | null) ?? null;
+  });
 }
 
 /**
@@ -3081,18 +3137,19 @@ export async function getProgramInstances(
  */
 export async function getActiveProgramInstance(): Promise<ProgramInstanceRow | null> {
   const user = await requireUser();
+  return readOrCopy<ProgramInstanceRow | null>(user.id, 'training_active_program', async () => {
+    const { data, error } = await supabase
+      .from('training_program_instances')
+      .select('*')
+      .eq('user_id', user.id)
+      .eq('status', 'active')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-  const { data, error } = await supabase
-    .from('training_program_instances')
-    .select('*')
-    .eq('user_id', user.id)
-    .eq('status', 'active')
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (error) throw new Error(error.message);
-  return data as ProgramInstanceRow | null;
+    if (error) throw new Error(error.message);
+    return data as ProgramInstanceRow | null;
+  });
 }
 
 /**
@@ -3231,21 +3288,30 @@ export async function getProgramDays(
   endDate?: string,
 ): Promise<ProgramDayRow[]> {
   const user = await requireUser();
+  // One copy for the whole programme, so next week is known offline too.
+  const copyKey = `training_days:${programId}`;
+  const inRange = (row: ProgramDayRow) => (!startDate || row.date >= startDate) && (!endDate || row.date <= endDate);
+  const copy = await loadReadCache<{ value: ProgramDayRow[] }>(user.id, copyKey);
+  const known = copy?.value ?? [];
+  const all = await readOrCopy<ProgramDayRow[]>(user.id, copyKey, async () => {
+    let query = supabase
+      .from('training_program_days')
+      .select('*')
+      .eq('program_id', programId)
+      .eq('user_id', user.id)
+      .order('date', { ascending: true });
 
-  let query = supabase
-    .from('training_program_days')
-    .select('*')
-    .eq('program_id', programId)
-    .eq('user_id', user.id)
-    .order('date', { ascending: true });
+    if (startDate) query = query.gte('date', startDate);
+    if (endDate) query = query.lte('date', endDate);
 
-  if (startDate) query = query.gte('date', startDate);
-  if (endDate) query = query.lte('date', endDate);
+    const { data, error } = await query;
 
-  const { data, error } = await query;
-
-  if (error) throw new Error(error.message);
-  return (data ?? []) as ProgramDayRow[];
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as ProgramDayRow[];
+    const read = new Set(rows.map((row) => row.id));
+    return [...known.filter((row) => !inRange(row) && !read.has(row.id)), ...rows].sort((a, b) => a.date.localeCompare(b.date));
+  });
+  return all.filter(inRange);
 }
 
 // ============================================================================

@@ -23,7 +23,9 @@ import {
 } from '@/lib/training/sessionWriteBuffer';
 import { clearSessionActivity } from '@/lib/training/sessionActivityStore';
 import { noteSessionClosed } from '@/lib/training/sessionCloseSignal';
+import { forgetLocalSession, markLocalSessionEnded } from '@/lib/training/localSessionStore';
 import { withQueuedSets } from '@/lib/training/queuedSetMerge';
+import { deliverSessionStart } from '@/lib/training/sessionStart';
 import { logger } from '@/lib/logger';
 import {
   clearTrainingIntentsForSession,
@@ -168,6 +170,15 @@ async function includeQueuedSets(
   } catch (e) {
     logger.warn('[closeTrainingSession] queued sets unavailable for the summary', e);
     return items;
+  }
+}
+
+/** The copy only feeds screens; the close itself is already durable. */
+async function updateLocalCopy(work: () => Promise<void>): Promise<void> {
+  try {
+    await work();
+  } catch (e) {
+    logger.warn('[closeTrainingSession] local session copy not updated', e);
   }
 }
 
@@ -412,12 +423,16 @@ export async function closeTrainingSession(
   let wroteOnline = false;
   try {
     await withTimeout(
-      updateTrainingSession(input.sessionId, { endedAt, summary }),
+      deliverSessionStart(input.sessionId).then((started) => {
+        if (!started) throw new Error('The session has not been sent yet.');
+        return updateTrainingSession(input.sessionId, { endedAt, summary });
+      }),
       CLOSE_PHASE1_TIMEOUT_MS,
       'updateTrainingSession',
     );
     wroteOnline = true;
     await clearSessionPendingClose(input.sessionId);
+    await updateLocalCopy(() => forgetLocalSession(input.sessionId));
     logTrainingEvent('training_session_completed', {
       sessionId: input.sessionId,
       durationMinutes: summary.durationMinutes,
@@ -430,6 +445,7 @@ export async function closeTrainingSession(
     });
   } catch (e) {
     logger.warn('[closeTrainingSession] online close failed — enqueue finalizeSession', e);
+    await updateLocalCopy(() => markLocalSessionEnded(input.sessionId, endedAt));
     await enqueueOperation({
       type: 'finalizeSession',
       sessionId: input.sessionId,
@@ -513,6 +529,7 @@ export async function replayQueuedClose(operation: {
   }
   await updateTrainingSession(sessionId, { endedAt: payload.endedAt, summary });
   await clearSessionPendingClose(sessionId);
+  await updateLocalCopy(() => forgetLocalSession(sessionId));
   noteSessionClosed(sessionId);
   try {
     await clearTrainingIntentsForSession(sessionId);

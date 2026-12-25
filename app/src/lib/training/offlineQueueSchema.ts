@@ -9,6 +9,13 @@ type RetryMeta = {
 };
 
 export type OfflineOperation = RetryMeta & (
+  /** A session started on this phone, with its exercises. Everything else about it waits for this one. */
+  | {
+      type: 'startSession';
+      id: string;
+      payload: { session: any; items: any[] };
+      timestamp: string;
+    }
   | {
       type: 'createSession';
       id: string;
@@ -68,6 +75,11 @@ export function isValidOfflineQueuePayload(arr: unknown): arr is OfflineOperatio
     if (o.retryCount !== undefined && typeof o.retryCount !== 'number') return false;
     if (o.lastAttemptAt !== undefined && typeof o.lastAttemptAt !== 'string') return false;
     const t = o.type;
+    if (t === 'startSession') {
+      const p = o.payload as Record<string, unknown> | null | undefined;
+      if (typeof o.id !== 'string' || !p || typeof p !== 'object' || !p.session || typeof p.session !== 'object' || !Array.isArray(p.items)) return false;
+      continue;
+    }
     if (t === 'createSession') {
       if (typeof o.id !== 'string') return false;
       const p = o.payload;

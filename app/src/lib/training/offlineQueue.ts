@@ -267,6 +267,7 @@ export async function whileSendingSet<T>(setLogId: string, send: () => Promise<T
 
 function getOperationIdForLog(op: OfflineOperation): string {
   switch (op.type) {
+    case 'startSession':
     case 'createSession':
       return op.id;
     case 'upsertItem':

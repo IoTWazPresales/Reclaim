@@ -43,10 +43,7 @@ import {
   type TrainingPerformanceSeed,
 } from '@/lib/training/trainingProgramPerformanceSeed';
 import {
-  createTrainingSession,
-  createTrainingSessionItems,
   listTrainingSessions,
-  getTrainingSession,
   getTrainingProfile,
   getFrozenProgramDayItems,
   getPreviousPrescriptions,
@@ -57,7 +54,7 @@ import {
   updateTrainingSession,
   deleteTrainingSession,
 } from '@/lib/api';
-import { readSessionWithLocalWork } from '@/lib/training/guidedSessionRead';
+import { openSession } from '@/lib/training/guidedSessionRead';
 import { replayTrainingOfflineQueueAndRefreshUI } from '@/lib/training/offlineSync';
 import { getQueueSize } from '@/lib/training/offlineQueue';
 import { clearBufferedSessionWrites } from '@/lib/training/sessionWriteBuffer';
@@ -71,6 +68,7 @@ import {
   saveMissedSessionChoices,
   type MissedSessionChoices,
 } from '@/lib/training/missedSessionChoices';
+import { deleteSessionEverywhere, startSessionOnPhone } from '@/lib/training/sessionStart';
 import { logger } from '@/lib/logger';
 import TrainingSessionView from '@/components/training/TrainingSessionView';
 import TrainingHistoryView from '@/components/training/TrainingHistoryView';
@@ -431,7 +429,7 @@ export default function TrainingScreen() {
   // Get active session if exists
   const activeSessionQ = useQuery({
     queryKey: ['training:session', activeSessionId],
-    queryFn: () => (activeSessionId ? readSessionWithLocalWork(activeSessionId) : null),
+    queryFn: () => (activeSessionId ? openSession(activeSessionId) : null),
     enabled: !!activeSessionId,
     retry: false,
     staleTime: 2000,
@@ -840,26 +838,15 @@ export default function TrainingScreen() {
         number
       >;
 
-      await createTrainingSession({
+      const startedAt = new Date().toISOString();
+      // Confirmed plan, snapshotted once. A later rebuild must use plannedItemsForSession and keep this snapshot.
+      const items = materializePlannedSessionItems(sessionId, plan);
+      // Stored on the phone first, so the workout opens at once and also without a connection.
+      await startSessionOnPhone({
         id: sessionId,
-        mode: 'timed',
+        startedAt,
         goals: goalsRecord,
-        startedAt: new Date().toISOString(),
-        programId: program?.id,
-        programDayId: programDay.id,
-        weekIndex: programDay.week_index,
-        dayIndex: programDay.day_index,
-        sessionTypeLabel: programDay.label,
-      });
-
-      void markTrainingSessionStartForHealthConnect();
-      syncSessionActivity(sessionId, {
-        startedAt: new Date().toISOString(),
-        label: programDay.label ?? null,
-        run: plan.template === 'run',
-      }).catch((e) => logger.warn('[IDLE_CLOSE] start not recorded', e));
-
-      await updateTrainingSession(sessionId, {
+        program: { id: program?.id, dayId: programDay.id, weekIndex: programDay.week_index, dayIndex: programDay.day_index, label: programDay.label },
         decisionTrace: {
           notificationMode,
           ...(guidedPreflightRecord ? { guidedPreflight: guidedPreflightRecord } : {}),
@@ -872,13 +859,15 @@ export default function TrainingScreen() {
             ? { run: true, runTargetMinutes: plan.estimatedDurationMinutes }
             : {}),
         },
+        items,
       });
 
-      // Confirmed plan, snapshotted once. The session row already has started_at.
-      // A later rebuild must use plannedItemsForSession and keep this snapshot.
-      const items = materializePlannedSessionItems(sessionId, plan);
-
-      await createTrainingSessionItems(sessionId, items);
+      void markTrainingSessionStartForHealthConnect();
+      syncSessionActivity(sessionId, {
+        startedAt,
+        label: programDay.label ?? null,
+        run: plan.template === 'run',
+      }).catch((e) => logger.warn('[IDLE_CLOSE] start not recorded', e));
 
       if (plan.template === 'run') {
         const { beginRunSession } = await import('@/lib/training/runSession');
@@ -891,7 +880,8 @@ export default function TrainingScreen() {
         await reconcileNotifications();
       }
 
-      await logTrainingEvent('training_session_generated', {
+      // The workout must not wait for a usage event.
+      void logTrainingEvent('training_session_generated', {
         sessionId,
         programDayId: programDay.id,
         label: programDay.label,
@@ -1004,7 +994,7 @@ export default function TrainingScreen() {
                   // Clear any buffered writes for this session (feature-flagged, safe regardless)
                   await clearBufferedSessionWrites(activeId);
 
-                  await deleteTrainingSession(activeId);
+                  await deleteSessionEverywhere(activeId);
                   await qc.invalidateQueries({ queryKey: ['training:sessions'] });
                   await qc.invalidateQueries({ queryKey: ['training:frozenWeek'] });
                   await qc.invalidateQueries({ queryKey: ['training:sessions:analytics'] });
@@ -1131,7 +1121,7 @@ export default function TrainingScreen() {
                 await clearTrainingIntentsForSession(activeId);
                 await reconcileNotifications();
                 await clearBufferedSessionWrites(activeId);
-                await deleteTrainingSession(activeId);
+                await deleteSessionEverywhere(activeId);
                 await qc.invalidateQueries({ queryKey: ['training:sessions'] });
                 await qc.invalidateQueries({ queryKey: ['training:frozenWeek'] });
                 await qc.invalidateQueries({ queryKey: ['training:sessions:analytics'] });

@@ -114,6 +114,7 @@ import {
 } from '@/theme/reclaimScreenLayout';
 import RestTimer from './RestTimer';
 import EffortCheck from './EffortCheck';
+import { deleteSessionEverywhere, deliverSessionStart } from '@/lib/training/sessionStart';
 import { effortCheckTarget, type EffortTarget } from '@/lib/training/effortCheck';
 import { useRestCountdown } from './useRestCountdown';
 import FullSessionPanel, { type ExerciseCompletionStatus } from './FullSessionPanel';
@@ -127,7 +128,7 @@ import { logger } from '@/lib/logger';
 import { clearIntent } from '@/lib/notifications/NotificationIntentStore';
 import { clearTrainingIntentsForSession } from '@/lib/notifications/trainingNotificationScheduler';
 import { ensureReclaimChannels, reconcileNotifications } from '@/lib/notifications/NotificationScheduler';
-import { dropQueuedWorkForDeletedSession, getQueueSize, loadOfflineQueue } from '@/lib/training/offlineQueue';
+import { getQueueSize, loadOfflineQueue } from '@/lib/training/offlineQueue';
 import { replayTrainingOfflineQueueAndRefreshUI, subscribeNetworkAvailable } from '@/lib/training/offlineSync';
 import { buildSetLogId } from '@/lib/training/runtime/payloadBuilder';
 import {
@@ -1034,6 +1035,12 @@ function TrainingSessionView({
           if (queued?.type === 'insertSetLog') {
             existingLog = { id: queued.id, completed_at: queued.payload.completedAt ?? queued.timestamp };
           }
+          // After a restart without a connection the log rows are not loaded, but the set is known and its
+          // id is fixed. Completing it a second time would be ignored by the server.
+          const performed = currentItem.performed?.sets?.find((set) => set.setIndex === setIndex && set.reps > 0);
+          if (!existingLog && performed?.completedAt) {
+            existingLog = { id: buildSetLogId(currentItem.id, setIndex), completed_at: performed.completedAt };
+          }
         }
 
         if (!existingLog) {
@@ -1153,6 +1160,7 @@ function TrainingSessionView({
       try {
         const sessionQueryKey = ['training:session', sessionId];
         if (loggingInFlight.current.size) throw new Error('A set is being saved. Please retry.');
+        if (!(await deliverSessionStart(sessionId))) throw new Error('Replacing an exercise needs a connection the first time. Your sets are safe on this phone.');
         const saved = await updateTrainingSessionItem(currentItem.id, {
           exercise_id: newExerciseId,
           expectedExerciseId: oldExerciseId,
@@ -1308,8 +1316,7 @@ function TrainingSessionView({
               // Clear training intents to prevent stale notifications
               await clearTrainingIntentsForSession(sessionId);
               await reconcileNotifications();
-              await deleteTrainingSession(sessionId);
-              await dropQueuedWorkForDeletedSession(sessionId, sessionData.items.map((item) => item.id));
+              await deleteSessionEverywhere(sessionId, sessionData.items.map((item) => item.id));
               await clearBufferedSessionWrites(sessionId);
               await qc.invalidateQueries({ queryKey: ['training:sessions'] });
               await qc.invalidateQueries({ queryKey: ['training:sessions:analytics'] });

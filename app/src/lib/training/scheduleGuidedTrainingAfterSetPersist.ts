@@ -7,7 +7,7 @@
  * no payload lookahead to go stale.
  */
 
-import { getTrainingSession, type TrainingSessionItemRow } from '@/lib/api';
+import type { TrainingSessionItemRow } from '@/lib/api';
 import { computeRestSecondsAfterCompletingSet } from '@/lib/training/guidedSetCompletionCanonical';
 import {
   clearTrainingPromptIntentsForSession,
@@ -324,7 +324,7 @@ export async function scheduleGuidedTrainingSessionStart(
   let items = options?.items;
   let chain = options?.chain;
   if (!items || !chain) {
-    const loaded = await getTrainingSession(sessionId);
+    const loaded = await readGuidedSession(sessionId);
     items = loaded.items;
     const startExerciseIndex =
       typeof loaded.session?.current_exercise_index === 'number'

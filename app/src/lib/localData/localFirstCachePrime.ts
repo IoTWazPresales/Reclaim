@@ -16,6 +16,7 @@ import {
   preferredIntegrationToDbSource,
 } from '@/lib/sleep/dedupSleepSessionsByNight';
 import { mapDbSleepToHealth } from '@/lib/sleep/mapDbSleepToHealth';
+import { keepOpenSessionsOnPhone, listLocalSessions, withLocalSessions } from '@/lib/training/localSessionStore';
 
 function dbRowToLegacyShape(row: SleepSession) {
   const h = mapDbSleepToHealth(row);
@@ -79,8 +80,17 @@ export async function primeLocalFirstReadCaches(qc: QueryClient, userId: string)
     qc.setQueryData(['meds'], cachedMeds);
   }
 
-  const cachedTraining20 = await loadReadCache<TrainingSessionRow[]>(userId, readCacheKeys.trainingSessions(20));
-  if (cachedTraining20 && cachedTraining20.length > 0) {
-    qc.setQueryData(['training:sessions'], cachedTraining20);
+  keepOpenSessionsOnPhone(qc);
+  // Shown at once and read again right away: a copy is never treated as current.
+  const show = (key: string[], value: unknown) => {
+    if (qc.getQueryData(key) === undefined) qc.setQueryData(key, value, { updatedAt: 1 });
+  };
+  const cachedTraining = (await loadReadCache<TrainingSessionRow[]>(userId, readCacheKeys.trainingSessions(50)))
+    ?? (await loadReadCache<TrainingSessionRow[]>(userId, readCacheKeys.trainingSessions(20)));
+  const sessions = withLocalSessions(cachedTraining ?? [], await listLocalSessions(), false);
+  if (sessions.length > 0) show(['training:sessions'], sessions);
+  for (const [key, cacheKey] of [['training:profile', 'training_profile'], ['training:activeProgram', 'training_active_program']]) {
+    const copy = await loadReadCache<{ value: unknown }>(userId, cacheKey);
+    if (copy?.value) show([key], copy.value);
   }
 }
