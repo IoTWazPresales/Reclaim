@@ -1,14 +1,14 @@
 /**
  * Exercise how-to figure.
- * Mapped lifts load the public Everkinetic still. A missing file or a failed
- * load falls back to the stick position guide.
+ * An exercise with its own motion shows the animated figure. The rest keep the plain
+ * position guide, labelled as such: no exercise shows another one's picture.
  */
-import React, { useEffect, useState } from 'react';
-import { Image, View } from 'react-native';
+import React from 'react';
+import { View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import type { MovementIntent } from '@/lib/training/types';
-import { bundledExerciseStill } from '@/lib/training/bundledExerciseStills';
-import { resolveExerciseIllustrationUrl } from '@/lib/training/exerciseIllustration';
+import { motionFor } from '@/lib/training/exerciseMotion';
+import ExerciseAnimation from './ExerciseAnimation';
 import HumanFormDiagram from './HumanFormDiagram';
 
 type Props = {
@@ -18,50 +18,21 @@ type Props = {
   size?: number;
 };
 
-export default function ExerciseIllustration({
-  exerciseId,
-  exerciseName,
-  intents,
-  size = 200,
-}: Props) {
+export default function ExerciseIllustration({ exerciseId, exerciseName, intents, size = 200 }: Props) {
   const theme = useTheme();
-  const bundled = bundledExerciseStill(exerciseId);
-  const url = bundled == null ? resolveExerciseIllustrationUrl(exerciseId) : null;
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [exerciseId, url, bundled]);
-
-  const showStill = bundled != null || (Boolean(url) && !failed);
-  const label = exerciseName?.trim() || 'Exercise';
-
+  const guide = (
+    <View style={{ alignItems: 'center' }}>
+      <HumanFormDiagram exerciseId={exerciseId} exerciseName={exerciseName} intents={intents} size={size} />
+      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center', marginTop: 4 }}>
+        Movement guide
+      </Text>
+    </View>
+  );
   return (
     <View style={{ alignItems: 'center', justifyContent: 'center', marginVertical: 8, minHeight: size }}>
-      {showStill ? (
-        <Image
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={`${label} illustration`}
-          source={bundled != null ? bundled : { uri: url! }}
-          style={{ width: size, height: size }}
-          resizeMode="contain"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <HumanFormDiagram
-          exerciseId={exerciseId}
-          exerciseName={exerciseName}
-          intents={intents}
-          size={size}
-        />
-      )}
-      <Text
-        variant="bodySmall"
-        style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center', marginTop: 4 }}
-      >
-        {showStill ? 'Everkinetic illustration' : 'Movement guide'}
-      </Text>
+      {motionFor(exerciseId) ? (
+        <ExerciseAnimation exerciseId={exerciseId} exerciseName={exerciseName} size={size} fallback={guide} />
+      ) : guide}
     </View>
   );
 }

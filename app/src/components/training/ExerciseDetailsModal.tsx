@@ -103,7 +103,7 @@ export default function ExerciseDetailsModal({
             exerciseId={exercise.id}
             exerciseName={exercise.name}
             intents={exercise.intents as MovementIntent[]}
-            size={220}
+            size={260}
           />
 
           <Card mode="outlined" style={{ marginTop: appTheme.spacing.md, marginBottom: appTheme.spacing.md, borderRadius: appTheme.borderRadius.xl }}>

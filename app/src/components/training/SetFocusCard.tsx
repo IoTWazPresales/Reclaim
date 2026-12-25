@@ -193,7 +193,7 @@ export default function SetFocusCard({
           exerciseId={exercise.id}
           exerciseName={exercise.name}
           intents={(exercise.intents ?? intents ?? []) as MovementIntent[]}
-          size={140}
+          size={210}
         />
 
         {howToTips.length > 0 ? (
