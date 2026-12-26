@@ -4,7 +4,7 @@
 
 **Status:** active  
 **Charter:** accepted  
-**Snapshot revision:** 535
+**Snapshot revision:** 651
 
 ## Outcome (verbatim)
 
@@ -93,3 +93,20 @@ _none_
 | N-0069 | Weekly training decision compiler and validator | feature | in_progress | in_progress | yes |  | full loop |
 | N-0070 | Training decision integration and evidence contracts | feature | in_progress | in_progress | yes |  | full loop |
 | N-0071 | Independent recovery verification and runtime acceptance | feature | proposed | proposed | yes |  | full loop |
+| N-0072 | 50/50 routine policy fix and split preference | feature | in_progress | in_progress | yes |  | full loop |
+| N-0073 | Weekly policy v5: hinge slots, uncapped sessions, order, core, two-day, per-side | feature | in_progress | in_progress | yes |  | full loop |
+| N-0074 | Progression: benchmark/follower exposures, RIR-aware Epley, added bodyweight, rep restart | feature | in_progress | in_progress | yes |  | full loop |
+| N-0075 | Session lifecycle: finish vs minimize, abandoned auto-close, double-start guard, guided preflight | feature | in_progress | in_progress | yes |  | full loop |
+| N-0076 | Progression from real logged work: capacity evidence, uniform load, load confirmation, equipment steps | feature | in_progress | in_progress | yes |  | full loop |
+| N-0077 | Workouts close properly: idle close, finish prompt, discard, reopen | feature | in_progress | in_progress | yes |  | full loop |
+| N-0078 | Progression cannot be reset or blocked by history failures or open sessions | feature | in_progress | in_progress | yes |  | full loop |
+| N-0079 | Watch and phone alerts: present first, delivery log, update recheck | feature | in_progress | in_progress | yes |  | full loop |
+| N-0080 | Guided speed: complete_training_set RPC, local-first Done, serial persistence | feature | in_progress | in_progress | yes |  | full loop |
+| N-0081 | App opens straight in from the persisted session | feature | in_progress | in_progress | yes |  | full loop |
+| N-0082 | Identifiable builds: 1.0.6, git SHA in About and app_launched | feature | in_progress | in_progress | yes |  | full loop |
+| N-0083 | Data repair, gates and EAS preview build | feature | in_progress | in_progress | yes |  | full loop |
+| N-0084 | Policy v6 and equipment | feature | proposed | proposed | yes |  | full loop |
+| N-0085 | Effort question, large steps and missed sessions | feature | proposed | proposed | yes |  | full loop |
+| N-0086 | Weights from recent work | feature | proposed | proposed | yes |  | full loop |
+| N-0087 | Whole session on the phone | feature | proposed | proposed | yes |  | full loop |
+| N-0088 | Short session, new Training screens, share card and first start | feature | proposed | proposed | yes |  | full loop |

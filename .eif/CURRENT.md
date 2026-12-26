@@ -13,13 +13,28 @@
 
 ## Ready leaves
 
-_No ready unblocked leaves._
+- **N-0084** Policy v6 and equipment (feature, R3, stage=None)
+- **N-0085** Effort question, large steps and missed sessions (feature, R3, stage=None)
+- **N-0086** Weights from recent work (feature, R3, stage=None)
+- **N-0087** Whole session on the phone (feature, R3, stage=None)
+- **N-0088** Short session, new Training screens, share card and first start (feature, R2, stage=None)
 
 ## In progress / leased
 
-- **N-0068** Reclaim evidence and completion controls stage=discovery run=R20261013P2 expires=2026-10-13T13:47:12Z note=
-- **N-0069** Weekly training decision compiler and validator stage=discovery run=R20261013P2 expires=2026-10-13T13:47:15Z note=
-- **N-0070** Training decision integration and evidence contracts stage=discovery run=R20261013P2 expires=2026-10-13T13:47:18Z note=
+- **N-0068** Reclaim evidence and completion controls stage=discovery run=R20261016EVIDRECOVERYA expires=2026-10-16T16:30:52Z note=R01 scoped source checkpoint c4863c401c5c71e4d379901b1534b700f213a0ad is pushed. Independent Python negative tests pass; isolated R01 checkout typecheck passes but the required full app suite still fails four committed-baseline training tests. The full Phase 2 worktree has an unrelated type error and eight training test failures. N-0068 remains in_progress with scope acceptance pending and no criterion completion packet or committed-source review. No accept, node evidence or complete event was issued. See docs/eif/phase2-controls/R01-isolation.md and R01-result.md. No R02, training repair, shared EIF or production-data changes.
+- **N-0069** Weekly training decision compiler and validator stage=discovery run=R20261018R04PROVENANCE expires=2026-10-18T11:28:12Z note=
+- **N-0070** Training decision integration and evidence contracts stage=discovery run=R20261103PROGRESSION expires=2026-11-03T15:55:41Z note=HUMAN_CHECK — device/console/live-DB step recorded in docs/eif/HUMAN_CHECKS.md (prescribed-progression-human-checks-20261103.md).
+- **N-0073** Weekly policy v5: hinge slots, uncapped sessions, order, core, two-day, per-side stage=discovery run=R20261105V5 expires=2026-11-05T08:16:54Z note=
+- **N-0074** Progression: benchmark/follower exposures, RIR-aware Epley, added bodyweight, rep restart stage=discovery run=R20261105PROG expires=2026-11-05T11:10:28Z note=HUMAN_CHECK — device/console/live-DB step recorded in docs/eif/HUMAN_CHECKS.md (human-check-phone.md).
+- **N-0075** Session lifecycle: finish vs minimize, abandoned auto-close, double-start guard, guided preflight stage=discovery run=R20261203LIFE expires=2026-12-03T14:55:32Z note=HUMAN_CHECK — device/console/live-DB step recorded in docs/eif/HUMAN_CHECKS.md (human-check-phone.md).
+- **N-0076** Progression from real logged work: capacity evidence, uniform load, load confirmation, equipment steps stage=discovery run=R20261203LIFE expires=2026-12-03T15:22:00Z note=HUMAN_CHECK — device/console/live-DB step recorded in docs/eif/HUMAN_CHECKS.md (human-check-phone.md).
+- **N-0077** Workouts close properly: idle close, finish prompt, discard, reopen stage=discovery run=R20261224CLOSE expires=2026-12-24T15:16:44Z note=
+- **N-0078** Progression cannot be reset or blocked by history failures or open sessions stage=discovery run=R20261224CLOSE expires=2026-12-24T15:36:27Z note=
+- **N-0079** Watch and phone alerts: present first, delivery log, update recheck stage=discovery run=R20261224CLOSE expires=2026-12-24T15:56:17Z note=
+- **N-0080** Guided speed: complete_training_set RPC, local-first Done, serial persistence stage=discovery run=R20261224CLOSE expires=2026-12-24T16:08:54Z note=
+- **N-0081** App opens straight in from the persisted session stage=discovery run=R20261224CLOSE expires=2026-12-24T16:28:45Z note=
+- **N-0082** Identifiable builds: 1.0.6, git SHA in About and app_launched stage=discovery run=R20261224CLOSE expires=2026-12-24T16:38:00Z note=
+- **N-0083** Data repair, gates and EAS preview build stage=discovery run=R20261224CLOSE expires=2026-12-24T16:38:05Z note=HUMAN_CHECK — device/console/live-DB step recorded in docs/eif/HUMAN_CHECKS.md (training-fixes-20261224-phone-checks.md).
 
 ## Decision queue
 
