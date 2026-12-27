@@ -1,0 +1,3 @@
+A session starts at once without a connection, is held on the phone, and reaches the server before its sets; applySetCompletion and its queue stay the one completion path (tests, dual-path audit).
+Open sessions, plan, profile and programme days survive a restart offline (tests).
+PENDING phone check: guided workout started in flight mode keeps its sets after closing the app and reaches the server when online; the watch buzzes at rest end with the phone locked.

@@ -1,0 +1,2 @@
+Ramped or first-time logged work sets the next weight, and a changed rep range uses that work instead of the old baseline (tests).
+PENDING phone check: starting weights on the phone follow recent logged work.

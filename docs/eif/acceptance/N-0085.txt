@@ -1,0 +1,4 @@
+One-tap effort question after each exercise; large dumbbell steps restart at the same effort; one all-out final set does not cause a deload (tests).
+Missed sessions of the week are offered to be moved or to have their main lifts added to later sessions; nothing changes unless the user accepts (tests).
+Migration 20261225194637_complete_training_set_late_retry.sql is recorded as applied live: a late skip retry does not overwrite a logged set.
+PENDING phone check: the effort question and the missed-session offer work on the phone.

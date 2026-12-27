@@ -1,0 +1,5 @@
+Training has Today, Progress and History tabs with week list, muscle map, strength trends and personal bests from logged sets (tests).
+The preview offers a short version; the full session stays the default (tests).
+A finished workout shows personal bests and shares a picture drawn on the phone; data export writes its files again (tests).
+New users choose what to start with and see only the steps for that choice (tests).
+PENDING phone check and visual approval: Training tabs, short version, share card, data export and first start on the phone.

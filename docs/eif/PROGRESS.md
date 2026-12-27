@@ -915,3 +915,13 @@ Durable resume file. Next session: start at the first unfinished node below. Do 
 - `2026-12-24T16:08:15Z` run `R20261224CLOSE` — node.stage_note N-0083 HUMAN_CHECK steps=training-fixes-20261224-phone-checks.md
 - `2026-12-24T16:08:29Z` run `R20261224CLOSE` — evidence.add EV-0081 for N-0081 @ c625dd77940b37bd27325c53a221fc8caf7ae91f (docs/training/recovery/evidence/training-fixes-20261224.md)
 - `2026-12-24T16:08:35Z` run `R20261224CLOSE` — evidence.add EV-0082 for N-0082 @ 2b6db0a6bb43dd60011fb0523ad4a1c0f00cd622 (docs/training/recovery/evidence/training-fixes-20261224.md)
+- `2026-12-26T11:25:05Z` run `R20261226SHIP107` — node.add N-0084 “Policy v6 and equipment” class=feature risk=R3
+- `2026-12-26T11:25:09Z` run `R20261226SHIP107` — node.patch N-0084 exact acceptance criteria from docs/eif/acceptance/N-0084.txt
+- `2026-12-26T11:25:12Z` run `R20261226SHIP107` — node.add N-0085 “Effort question, large steps and missed sessions” class=feature risk=R3
+- `2026-12-26T11:25:19Z` run `R20261226SHIP107` — node.patch N-0085 exact acceptance criteria from docs/eif/acceptance/N-0085.txt
+- `2026-12-26T11:25:22Z` run `R20261226SHIP107` — node.add N-0086 “Weights from recent work” class=feature risk=R3
+- `2026-12-26T11:25:25Z` run `R20261226SHIP107` — node.patch N-0086 exact acceptance criteria from docs/eif/acceptance/N-0086.txt
+- `2026-12-26T11:25:28Z` run `R20261226SHIP107` — node.add N-0087 “Whole session on the phone” class=feature risk=R3
+- `2026-12-26T11:25:32Z` run `R20261226SHIP107` — node.patch N-0087 exact acceptance criteria from docs/eif/acceptance/N-0087.txt
+- `2026-12-26T11:25:35Z` run `R20261226SHIP107` — node.add N-0088 “Short session, new Training screens, share card and first start” class=feature risk=R2
+- `2026-12-26T11:25:40Z` run `R20261226SHIP107` — node.patch N-0088 exact acceptance criteria from docs/eif/acceptance/N-0088.txt
